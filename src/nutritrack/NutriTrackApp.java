@@ -1,8 +1,6 @@
 package nutritrack;
 
 import java.io.IOException;
-import java.awt.Desktop;
-import java.net.URI;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import nutritrack.ui.MainFrame;
@@ -16,8 +14,6 @@ public class NutriTrackApp {
         } catch (IOException e) {
             System.err.println("Could not start the NutriTrack web server: " + e.getMessage());
         }
-
-        openBrowserApp();
 
         SwingUtilities.invokeLater(() -> {
             try {
@@ -41,19 +37,5 @@ public class NutriTrackApp {
 
             new MainFrame().setVisible(true);
         });
-    }
-
-    private static void openBrowserApp() {
-        String url = "http://localhost:8081/";
-        try {
-            if (Desktop.isDesktopSupported()) {
-                Desktop.getDesktop().browse(URI.create(url));
-            } else {
-                System.out.println("Open the NutriTrack web app at " + url);
-            }
-        } catch (Exception e) {
-            System.out.println("Open the NutriTrack web app at " + url);
-            System.err.println("Could not open the browser automatically: " + e.getMessage());
-        }
     }
 }
