@@ -29,7 +29,13 @@ public class NutriTrackServer {
     private static final int PORT = 8081;
     private static final String WEB_ROOT = "web";
 
-    public static void main(String[] args) throws IOException {
+    /** Running this entry point opens both the desktop UI and browser app. */
+    public static void main(String[] args) {
+        NutriTrackApp.main(args);
+    }
+
+    /** Starts the web server for the unified desktop-and-browser launcher. */
+    public static void startServer() throws IOException {
         // Keep this stable: the UI calls its API on the same origin, and the
         // startup instructions advertise this port to the browser.
         HttpServer server;
