@@ -24,6 +24,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const foodNameSuggestions = document.getElementById('foodNameSuggestions');
     const foodNameHint = document.getElementById('foodNameHint');
     const submitFoodButton = document.getElementById('btnSubmitFood');
+    const btnSearchOnline = document.getElementById('btnSearchOnline');
+    const onlineSearchStatus = document.getElementById('onlineSearchStatus');
+    const onlineResultsGroup = document.getElementById('onlineResultsGroup');
+    const onlineFoodResults = document.getElementById('onlineFoodResults');
     const toast = document.getElementById('toast');
     const navButtons = document.querySelectorAll('.nav-btn');
     const tabContents = document.querySelectorAll('.tab-content');
@@ -31,6 +35,11 @@ document.addEventListener('DOMContentLoaded', () => {
     // Suggest saved foods and fill their profile on an exact name match.
     let foodLookupTimeout;
     foodNameInput.addEventListener('input', () => {
+        onlineRequestId++;
+        btnSearchOnline.disabled = false;
+        onlineSearchStatus.textContent = '';
+        onlineResultsGroup.hidden = true;
+        onlineFoodResults.replaceChildren();
         clearTimeout(foodLookupTimeout);
         foodNameHint.textContent = '';
         submitFoodButton.disabled = false;
@@ -72,12 +81,118 @@ document.addEventListener('DOMContentLoaded', () => {
         }, 180);
     });
     addFoodForm.addEventListener('reset', () => {
+        onlineRequestId++;
         submitFoodButton.disabled = false;
         foodNameHint.textContent = '';
+        onlineSearchStatus.textContent = '';
+        onlineResultsGroup.hidden = true;
+        onlineFoodResults.replaceChildren();
         setTimeout(() => {
             document.getElementById('defaultServingSize').value = '100';
         }, 0);
     });
+
+    let onlineRequestId = 0;
+    btnSearchOnline.addEventListener('click', async () => {
+        const query = foodNameInput.value.trim();
+        if (!query) {
+            onlineSearchStatus.textContent = 'Enter a food name first.';
+            foodNameInput.focus();
+            return;
+        }
+        const requestId = ++onlineRequestId;
+        btnSearchOnline.disabled = true;
+        onlineSearchStatus.textContent = 'Searching USDA…';
+        onlineResultsGroup.hidden = true;
+        onlineFoodResults.replaceChildren();
+        try {
+            const response = await fetch(`${API_BASE}/api/foods/search-online`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ query })
+            });
+            const payload = await response.json();
+            if (!response.ok) throw new Error(payload.error || 'USDA search failed.');
+            if (requestId !== onlineRequestId) return;
+            if (!payload.results?.length) {
+                onlineSearchStatus.textContent = 'No USDA matches found. You can enter the nutrition manually.';
+                return;
+            }
+            const placeholder = new Option('Choose a USDA match…', '');
+            placeholder.disabled = true;
+            placeholder.selected = true;
+            onlineFoodResults.appendChild(placeholder);
+            payload.results.forEach(food => {
+                const option = document.createElement('option');
+                option.value = food.fdcId;
+                option.textContent = food.displayName;
+                onlineFoodResults.appendChild(option);
+            });
+            onlineResultsGroup.hidden = false;
+            onlineSearchStatus.textContent = `${payload.results.length} match(es). Choose one to load its nutrition.`;
+        } catch (error) {
+            if (requestId === onlineRequestId) {
+                onlineSearchStatus.textContent = `${error.message} Manual entry is still available.`;
+            }
+        } finally {
+            if (requestId === onlineRequestId) btnSearchOnline.disabled = false;
+        }
+    });
+
+    onlineFoodResults.addEventListener('change', async () => {
+        const fdcId = onlineFoodResults.value;
+        if (!fdcId) return;
+        const requestId = onlineRequestId;
+        onlineSearchStatus.textContent = 'Loading USDA nutrition…';
+        try {
+            const response = await fetch(`${API_BASE}/api/foods/search-online?id=${encodeURIComponent(fdcId)}`);
+            const food = await response.json();
+            if (!response.ok) throw new Error(food.error || 'Could not load USDA food details.');
+            if (requestId !== onlineRequestId || onlineFoodResults.value !== fdcId) return;
+
+            foodNameInput.value = food.description;
+            setServingUnit(food.servingUnit || 'grams');
+            document.getElementById('defaultServingSize').value = food.servingSize ?? '';
+            document.getElementById('calories').value = food.calories ?? '';
+            document.getElementById('protein').value = food.protein ?? '';
+            document.getElementById('carbohydrates').value = food.carbohydrates ?? '';
+            document.getElementById('fats').value = food.fats ?? '';
+            submitFoodButton.disabled = false;
+
+            const missing = [
+                ['calories', food.calories], ['protein', food.protein],
+                ['carbohydrates', food.carbohydrates], ['fats', food.fats]
+            ].filter(([, value]) => value == null).map(([name]) => name);
+            const basis = `${food.servingSize} ${food.servingUnit}`;
+            foodNameHint.textContent = `USDA FoodData Central • values per ${basis}${missing.length ? ` • Missing: ${missing.join(', ')} (enter manually)` : ''}`;
+            onlineSearchStatus.textContent = 'Review or edit the values, then click Add Food.';
+
+            // Keep duplicate-name protection for foods already saved locally.
+            try {
+                const localResponse = await fetch(`${API_BASE}/api/foods?search=${encodeURIComponent(food.description)}&sortBy=NAME&asc=true`);
+                if (localResponse.ok && requestId === onlineRequestId) {
+                    const localFoods = await localResponse.json();
+                    const exists = localFoods.some(item => item.foodName.toLowerCase() === food.description.toLowerCase());
+                    if (exists) {
+                        submitFoodButton.disabled = true;
+                        onlineSearchStatus.textContent = 'This food is already saved in your catalog.';
+                    }
+                }
+            } catch (ignored) { /* Online nutrition remains usable if the local check fails. */ }
+        } catch (error) {
+            if (requestId === onlineRequestId) {
+                onlineSearchStatus.textContent = `${error.message} Manual entry is still available.`;
+            }
+        }
+    });
+
+    function setServingUnit(unit) {
+        const select = document.getElementById('servingUnit');
+        if (![...select.options].some(option => option.value === unit)) {
+            select.add(new Option(unit, unit));
+        }
+        select.value = unit;
+    }
 
     // --- Tab Navigation ---
     navButtons.forEach(btn => {

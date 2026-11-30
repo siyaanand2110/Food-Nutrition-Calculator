@@ -3,7 +3,9 @@ package nutritrack.web;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
 import nutritrack.model.FoodItem;
+import nutritrack.model.FoodSearchResult;
 import nutritrack.service.FoodService;
+import nutritrack.utils.SimpleJsonParser;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -51,6 +53,16 @@ public class FoodHandler implements HttpHandler {
         }
 
         try {
+            if (path.endsWith("/search-online")) {
+                if (method.equals("POST")) {
+                    handleOnlineSearch(exchange);
+                } else if (method.equals("GET")) {
+                    handleOnlineFoodDetails(exchange, query);
+                } else {
+                    sendJsonResponse(exchange, 405, "{\"error\":\"Method Not Allowed\"}");
+                }
+                return;
+            }
             switch (method) {
                 case "GET":
                     handleGet(exchange, query);
@@ -69,6 +81,82 @@ public class FoodHandler implements HttpHandler {
             System.err.println("[FoodHandler ERROR] " + e.getMessage());
             sendJsonResponse(exchange, 500, "{\"error\":\"" + escapeJson(e.getMessage()) + "\"}");
         }
+    }
+
+    /** POST /api/foods/search-online searches USDA only; it never calls the DAO. */
+    private void handleOnlineSearch(HttpExchange exchange) throws IOException {
+        StringBuilder body = new StringBuilder();
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(
+                exchange.getRequestBody(), StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = reader.readLine()) != null) body.append(line);
+        }
+        String query = parseBodyParams(body.toString()).getOrDefault("query", "").trim();
+        if (query.isEmpty()) {
+            sendJsonResponse(exchange, 400, "{\"error\":\"Enter a food name to search.\"}");
+            return;
+        }
+        try {
+            List<FoodSearchResult> results = foodService.searchOnline(query);
+            StringBuilder json = new StringBuilder("{\"results\":[");
+            for (int i = 0; i < results.size(); i++) {
+                if (i > 0) json.append(',');
+                json.append(foodSearchResultToJson(results.get(i)));
+            }
+            json.append("]}");
+            sendJsonResponse(exchange, 200, json.toString());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            sendJsonResponse(exchange, 503, "{\"error\":\"USDA search was interrupted. Try again.\"}");
+        } catch (IOException e) {
+            sendJsonResponse(exchange, onlineErrorStatus(e), "{\"error\":\"" + escapeJson(e.getMessage()) + "\"}");
+        }
+    }
+
+    /** GET /api/foods/search-online?id=... retrieves details for one USDA match. */
+    private void handleOnlineFoodDetails(HttpExchange exchange, String query) throws IOException {
+        String fdcId = parseQueryParams(query).get("id");
+        if (fdcId == null || !fdcId.matches("\\d+")) {
+            sendJsonResponse(exchange, 400, "{\"error\":\"Choose a valid USDA food result.\"}");
+            return;
+        }
+        try {
+            sendJsonResponse(exchange, 200, foodSearchResultToJson(foodService.getOnlineFoodDetails(fdcId)));
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            sendJsonResponse(exchange, 503, "{\"error\":\"USDA lookup was interrupted. Try again.\"}");
+        } catch (IOException e) {
+            sendJsonResponse(exchange, onlineErrorStatus(e), "{\"error\":\"" + escapeJson(e.getMessage()) + "\"}");
+        }
+    }
+
+    private int onlineErrorStatus(IOException error) {
+        String message = error.getMessage() == null ? "" : error.getMessage().toLowerCase();
+        if (message.contains("api key is not configured") || message.contains("rejected the api key")) return 503;
+        if (message.contains("request limit reached")) return 429;
+        return 502;
+    }
+
+    private String foodSearchResultToJson(FoodSearchResult result) {
+        return "{\"fdcId\":\"" + escapeJson(result.getFdcId()) + "\","
+                + "\"description\":\"" + escapeJson(result.getDescription()) + "\","
+                + "\"displayName\":\"" + escapeJson(result.getDisplayName()) + "\","
+                + "\"dataType\":\"" + escapeJson(result.getDataType()) + "\","
+                + "\"brandOwner\":\"" + escapeJson(result.getBrandOwner()) + "\","
+                + "\"servingSize\":" + jsonNumber(result.getServingSize()) + ","
+                + "\"servingUnit\":" + jsonString(result.getServingUnit()) + ","
+                + "\"calories\":" + jsonNumber(result.getCalories()) + ","
+                + "\"protein\":" + jsonNumber(result.getProtein()) + ","
+                + "\"carbohydrates\":" + jsonNumber(result.getCarbohydrates()) + ","
+                + "\"fats\":" + jsonNumber(result.getFats()) + "}";
+    }
+
+    private String jsonNumber(Double value) {
+        return value == null || !Double.isFinite(value) ? "null" : Double.toString(value);
+    }
+
+    private String jsonString(String value) {
+        return value == null ? "null" : "\"" + escapeJson(value) + "\"";
     }
 
     /**
@@ -205,16 +293,18 @@ public class FoodHandler implements HttpHandler {
 
         String trimmed = body.trim();
         if (trimmed.startsWith("{") && trimmed.endsWith("}")) {
-            // Simple JSON key-value extraction without external library
-            String content = trimmed.substring(1, trimmed.length() - 1);
-            String[] pairs = content.split(",(?=(?:[^\"]*\"[^\"]*\")*[^\"]*$)");
-            for (String pair : pairs) {
-                String[] kv = pair.split(":", 2);
-                if (kv.length == 2) {
-                    String key = kv[0].trim().replace("\"", "");
-                    String val = kv[1].trim().replace("\"", "");
-                    map.put(key, val);
+            try {
+                Object parsed = SimpleJsonParser.parse(trimmed);
+                if (parsed instanceof Map) {
+                    Map<?, ?> values = (Map<?, ?>) parsed;
+                    for (Map.Entry<?, ?> entry : values.entrySet()) {
+                        if (entry.getKey() != null && entry.getValue() != null) {
+                            map.put(String.valueOf(entry.getKey()), String.valueOf(entry.getValue()));
+                        }
+                    }
                 }
+            } catch (IllegalArgumentException ignored) {
+                // Treat malformed JSON as an empty payload so the endpoint returns validation feedback.
             }
         } else {
             // URL Encoded form data: name=val&name2=val2

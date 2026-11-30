@@ -1,6 +1,7 @@
 package nutritrack.ui;
 
 import nutritrack.model.FoodItem;
+import nutritrack.model.FoodSearchResult;
 import nutritrack.service.FoodService;
 import nutritrack.utils.UIConstants;
 import nutritrack.utils.ValidationUtils;
@@ -11,6 +12,7 @@ import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
+import java.util.concurrent.ExecutionException;
 import java.awt.*;
 import java.util.List;
 
@@ -28,6 +30,8 @@ public class FoodManagementPanel extends JPanel {
     // Form Input Fields
     private JTextField txtFoodId;
     private JTextField txtFoodName;
+    private JButton btnSearchOnline;
+    private JTextArea lblOnlineStatus;
     private JComboBox<String> cmbServingUnit;
     private JTextField txtDefaultServingSize;
     private JTextField txtCalories;
@@ -108,7 +112,7 @@ public class FoodManagementPanel extends JPanel {
 
     private JPanel createFormPanel() {
         JPanel formContainer = new JPanel(new BorderLayout(10, 10));
-        formContainer.setPreferredSize(new Dimension(340, 0));
+        formContainer.setPreferredSize(new Dimension(390, 0));
         formContainer.setBackground(UIConstants.PANEL_BACKGROUND);
         formContainer.setBorder(BorderFactory.createCompoundBorder(
             BorderFactory.createLineBorder(UIConstants.BORDER_COLOR, 1),
@@ -139,6 +143,21 @@ public class FoodManagementPanel extends JPanel {
             @Override public void removeUpdate(DocumentEvent e) { lookupFoodByName(); }
             @Override public void changedUpdate(DocumentEvent e) { lookupFoodByName(); }
         });
+        btnSearchOnline = new JButton("Search USDA");
+        btnSearchOnline.setFont(UIConstants.FONT_BODY);
+        btnSearchOnline.addActionListener(e -> searchOnlineFoods());
+        lblOnlineStatus = new JTextArea(2, 20);
+        lblOnlineStatus.setFont(UIConstants.FONT_BODY.deriveFont(12f));
+        lblOnlineStatus.setForeground(UIConstants.TEXT_MUTED);
+        lblOnlineStatus.setEditable(false);
+        lblOnlineStatus.setFocusable(false);
+        lblOnlineStatus.setLineWrap(true);
+        lblOnlineStatus.setWrapStyleWord(true);
+        lblOnlineStatus.setOpaque(false);
+        JPanel onlinePanel = new JPanel(new BorderLayout(0, 4));
+        onlinePanel.setOpaque(false);
+        onlinePanel.add(btnSearchOnline, BorderLayout.NORTH);
+        onlinePanel.add(lblOnlineStatus, BorderLayout.CENTER);
         cmbServingUnit = new JComboBox<>(new String[]{"grams", "ml", "cup", "pieces", "tablespoon"});
         cmbServingUnit.setEditable(true);
         txtDefaultServingSize = new JTextField("100.0", 15);
@@ -149,6 +168,7 @@ public class FoodManagementPanel extends JPanel {
 
         int row = 0;
         addFormField(fieldsPanel, gbc, row++, "Food Name*:", txtFoodName);
+        addFormField(fieldsPanel, gbc, row++, "Online Search:", onlinePanel);
         addFormField(fieldsPanel, gbc, row++, "Serving Unit:", cmbServingUnit);
         addFormField(fieldsPanel, gbc, row++, "Default Serving Size*:", txtDefaultServingSize);
         addFormField(fieldsPanel, gbc, row++, "Calories (kcal)*:", txtCalories);
@@ -364,6 +384,106 @@ public class FoodManagementPanel extends JPanel {
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
         }
+    }
+
+    private void searchOnlineFoods() {
+        String query = txtFoodName.getText().trim();
+        if (query.isEmpty()) {
+            lblOnlineStatus.setText("Enter a food name first.");
+            txtFoodName.requestFocusInWindow();
+            return;
+        }
+
+        btnSearchOnline.setEnabled(false);
+        lblOnlineStatus.setText("Searching USDA…");
+        new SwingWorker<List<FoodSearchResult>, Void>() {
+            @Override
+            protected List<FoodSearchResult> doInBackground() throws Exception {
+                return foodService.searchOnline(query);
+            }
+
+            @Override
+            protected void done() {
+                btnSearchOnline.setEnabled(true);
+                try {
+                    List<FoodSearchResult> matches = get();
+                    if (matches.isEmpty()) {
+                        lblOnlineStatus.setText("No matches. You can enter nutrition manually.");
+                        return;
+                    }
+                    JComboBox<FoodSearchResult> choices = new JComboBox<>(matches.toArray(new FoodSearchResult[0]));
+                    choices.setRenderer(new DefaultListCellRenderer() {
+                        @Override
+                        public Component getListCellRendererComponent(JList<?> list, Object value, int index,
+                                boolean isSelected, boolean cellHasFocus) {
+                            super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
+                            if (value instanceof FoodSearchResult) setText(((FoodSearchResult) value).getDisplayName());
+                            return this;
+                        }
+                    });
+                    int choice = JOptionPane.showConfirmDialog(FoodManagementPanel.this, choices,
+                            "Choose a USDA food match", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+                    if (choice == JOptionPane.OK_OPTION && choices.getSelectedItem() instanceof FoodSearchResult) {
+                        loadOnlineFoodDetails((FoodSearchResult) choices.getSelectedItem());
+                    } else {
+                        lblOnlineStatus.setText("Choose a match to load its nutrition.");
+                    }
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    showOnlineError("USDA search was interrupted. Try again.");
+                } catch (ExecutionException e) {
+                    showOnlineError(errorMessage(e.getCause()));
+                }
+            }
+        }.execute();
+    }
+
+    private void loadOnlineFoodDetails(FoodSearchResult match) {
+        btnSearchOnline.setEnabled(false);
+        lblOnlineStatus.setText("Loading USDA nutrition…");
+        new SwingWorker<FoodSearchResult, Void>() {
+            @Override
+            protected FoodSearchResult doInBackground() throws Exception {
+                return foodService.getOnlineFoodDetails(match.getFdcId());
+            }
+
+            @Override
+            protected void done() {
+                btnSearchOnline.setEnabled(true);
+                try {
+                    FoodSearchResult details = get();
+                    txtFoodName.setText(details.getDescription());
+                    cmbServingUnit.setSelectedItem(details.getServingUnit() == null ? "grams" : details.getServingUnit());
+                    txtDefaultServingSize.setText(details.getServingSize() == null ? "" : details.getServingSize().toString());
+                    txtCalories.setText(details.getCalories() == null ? "" : details.getCalories().toString());
+                    txtProtein.setText(details.getProtein() == null ? "" : details.getProtein().toString());
+                    txtCarbs.setText(details.getCarbohydrates() == null ? "" : details.getCarbohydrates().toString());
+                    txtFats.setText(details.getFats() == null ? "" : details.getFats().toString());
+
+                    List<String> missing = new java.util.ArrayList<>();
+                    if (details.getCalories() == null) missing.add("calories");
+                    if (details.getProtein() == null) missing.add("protein");
+                    if (details.getCarbohydrates() == null) missing.add("carbohydrates");
+                    if (details.getFats() == null) missing.add("fats");
+                    String basis = details.getServingSize() + " " + details.getServingUnit();
+                    lblOnlineStatus.setText("USDA FoodData Central • per " + basis
+                            + (missing.isEmpty() ? " • Review, then Add Food." : " • Missing " + String.join(", ", missing) + "; enter manually."));
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    showOnlineError("USDA lookup was interrupted. Try again.");
+                } catch (ExecutionException e) {
+                    showOnlineError(errorMessage(e.getCause()));
+                }
+            }
+        }.execute();
+    }
+
+    private String errorMessage(Throwable error) {
+        return error == null || error.getMessage() == null ? "USDA search failed." : error.getMessage();
+    }
+
+    private void showOnlineError(String message) {
+        lblOnlineStatus.setText(message + " Manual entry is still available.");
     }
 
     private FoodItem extractFoodItemFromForm() {

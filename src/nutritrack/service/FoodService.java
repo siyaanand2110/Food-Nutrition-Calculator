@@ -2,11 +2,13 @@ package nutritrack.service;
 
 import nutritrack.database.FoodDAO;
 import nutritrack.model.FoodItem;
+import nutritrack.model.FoodSearchResult;
 import nutritrack.utils.ValidationUtils;
 
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.io.IOException;
 
 /**
  * Service Layer for Food Management.
@@ -18,19 +20,25 @@ import java.util.List;
 public class FoodService {
 
     private final FoodDAO foodDAO;
+    private final USDAApiService usdaApiService;
 
     /**
      * Default constructor creating an internal FoodDAO instance.
      */
     public FoodService() {
-        this.foodDAO = new FoodDAO();
+        this(new FoodDAO(), new USDAApiService());
     }
 
     /**
      * Constructor allowing dependency injection (useful for unit testing).
      */
     public FoodService(FoodDAO foodDAO) {
+        this(foodDAO, new USDAApiService());
+    }
+
+    public FoodService(FoodDAO foodDAO, USDAApiService usdaApiService) {
         this.foodDAO = (foodDAO != null) ? foodDAO : new FoodDAO();
+        this.usdaApiService = usdaApiService != null ? usdaApiService : new USDAApiService();
     }
 
     /**
@@ -93,6 +101,16 @@ public class FoodService {
      */
     public List<FoodItem> searchFood(String name) {
         return foodDAO.searchByName(name);
+    }
+
+    /** Searches the USDA catalog without writing to the local food table. */
+    public List<FoodSearchResult> searchOnline(String query) throws IOException, InterruptedException {
+        return usdaApiService.searchFoods(query);
+    }
+
+    /** Retrieves USDA detail for a selected result without writing to the local food table. */
+    public FoodSearchResult getOnlineFoodDetails(String fdcId) throws IOException, InterruptedException {
+        return usdaApiService.getFoodDetails(fdcId);
     }
 
     /**

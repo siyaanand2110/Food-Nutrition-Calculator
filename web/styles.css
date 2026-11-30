@@ -209,6 +209,27 @@ form {
     gap: 12px;
 }
 
+.online-search-controls {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 10px;
+    flex-wrap: wrap;
+}
+
+.online-results {
+    margin-top: 12px;
+}
+
+.online-results select {
+    width: 100%;
+}
+
+#btnSearchOnline:disabled {
+    cursor: wait;
+    opacity: 0.7;
+}
+
 label {
     display: block;
     font-size: 0.85rem;

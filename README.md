@@ -80,7 +80,19 @@ Download and include the **MySQL Connector/J** driver jar (version `8.0.x` or `9
 - [Download MySQL Connector/J](https://dev.mysql.com/downloads/connector/j/)
 - Place `mysql-connector-j-8.x.x.jar` in a `lib/` folder or add it to your IDE's classpath.
 
-### 3. Compile & Run Phase 0 Verification
+### 3. Optional USDA Food Search
+
+The Food Catalog can search USDA FoodData Central and fill the form for review. Searching and loading details do not write to MySQL; click **Add Food Item** to save. Get a personal API key from [USDA FoodData Central](https://fdc.nal.usda.gov/api-guide/), then set it in the same PowerShell window used to launch NutriTrack:
+
+```powershell
+$env:USDA_API_KEY = "your_data_gov_api_key"
+```
+
+Restart NutriTrack after setting the variable. The key is read only by the Java backend and must not be placed in browser code or committed to Git. If it is not configured or the service is unavailable, the catalog remains available for manual entry.
+
+For Windows or IDE runs, you can instead put `USDA_API_KEY=your_fresh_key` in the local `USDA_API_KEY.local` file in the project root. NutriTrack checks the environment first, then this optional local file. It is ignored by Git. Replace the example value with your key; do not commit the file. The launcher also loads this file before starting the desktop and browser app.
+
+### 4. Compile & Run Phase 0 Verification
 ```bash
 # Compile all source files
 javac -d bin -sourcepath src $(find src -name "*.java")
@@ -89,7 +101,13 @@ javac -d bin -sourcepath src $(find src -name "*.java")
 java -cp bin nutritrack.Phase0Verification
 ```
 
-### 4. Run the integrated web application
+Run the local USDA mock verification (no API key or MySQL connection needed):
+
+```powershell
+java -cp "bin;lib\mysql-connector-j-26.10.0.jar" nutritrack.USDAApiVerification
+```
+
+### 5. Run the integrated web application
 
 From the project root in PowerShell, compile the Java sources and start the single web server:
 
