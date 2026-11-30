@@ -134,6 +134,11 @@ public class FoodManagementPanel extends JPanel {
         txtFoodId.setVisible(false); // keep invisible or for internal tracking
 
         txtFoodName = new JTextField(15);
+        txtFoodName.getDocument().addDocumentListener(new DocumentListener() {
+            @Override public void insertUpdate(DocumentEvent e) { lookupFoodByName(); }
+            @Override public void removeUpdate(DocumentEvent e) { lookupFoodByName(); }
+            @Override public void changedUpdate(DocumentEvent e) { lookupFoodByName(); }
+        });
         cmbServingUnit = new JComboBox<>(new String[]{"grams", "ml", "cup", "pieces", "tablespoon"});
         cmbServingUnit.setEditable(true);
         txtDefaultServingSize = new JTextField("100.0", 15);
@@ -371,6 +376,52 @@ public class FoodManagementPanel extends JPanel {
         double fats = ValidationUtils.parseNonNegativeDouble(txtFats.getText(), "Fats");
 
         return new FoodItem(name, unit, servingSize, calories, protein, carbs, fats);
+    }
+
+    /** Reuse a saved catalog profile when the typed name exactly matches it. */
+    private void lookupFoodByName() {
+        if (txtFoodName == null || btnAdd == null) return;
+        String typedName = txtFoodName.getText().trim();
+        clearNutritionFields();
+        if (typedName.isEmpty()) {
+            txtFoodId.setText("");
+            btnAdd.setEnabled(true);
+            btnUpdate.setEnabled(false);
+            btnDelete.setEnabled(false);
+            return;
+        }
+
+        List<FoodItem> matches = foodService.searchFood(typedName);
+        FoodItem exactMatch = matches.stream()
+                .filter(food -> food.getFoodName().equalsIgnoreCase(typedName))
+                .findFirst().orElse(null);
+        if (exactMatch == null) {
+            txtFoodId.setText("");
+            btnAdd.setEnabled(true);
+            btnUpdate.setEnabled(false);
+            btnDelete.setEnabled(false);
+            return;
+        }
+
+        txtFoodId.setText(String.valueOf(exactMatch.getFoodId()));
+        cmbServingUnit.setSelectedItem(exactMatch.getServingUnit());
+        txtDefaultServingSize.setText(String.valueOf(exactMatch.getDefaultServingSize()));
+        txtCalories.setText(String.valueOf(exactMatch.getCalories()));
+        txtProtein.setText(String.valueOf(exactMatch.getProtein()));
+        txtCarbs.setText(String.valueOf(exactMatch.getCarbohydrates()));
+        txtFats.setText(String.valueOf(exactMatch.getFats()));
+        btnAdd.setEnabled(false);
+        btnUpdate.setEnabled(true);
+        btnDelete.setEnabled(true);
+    }
+
+    private void clearNutritionFields() {
+        cmbServingUnit.setSelectedItem("grams");
+        txtDefaultServingSize.setText("100.0");
+        txtCalories.setText("");
+        txtProtein.setText("");
+        txtCarbs.setText("");
+        txtFats.setText("");
     }
 
     private void populateFormFromSelectedRow() {

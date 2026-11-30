@@ -5,7 +5,7 @@
 document.addEventListener('DOMContentLoaded', () => {
     // Use the Java server when this page is opened through Live Server or
     // directly from disk. When served by NutriTrackServer, keep same-origin.
-    const API_BASE = window.location.port === '8081' ? '' : 'http://localhost:8081';
+    const API_BASE = ['8080', '8081'].includes(window.location.port) ? '' : 'http://localhost:8081';
 
     // State variables for searching and sorting
     let currentSearch = '';
@@ -20,9 +20,64 @@ document.addEventListener('DOMContentLoaded', () => {
     const btnToggleOrder = document.getElementById('btnToggleOrder');
     const sortOrderIcon = document.getElementById('sortOrderIcon');
     const addFoodForm = document.getElementById('addFoodForm');
+    const foodNameInput = document.getElementById('foodName');
+    const foodNameSuggestions = document.getElementById('foodNameSuggestions');
+    const foodNameHint = document.getElementById('foodNameHint');
+    const submitFoodButton = document.getElementById('btnSubmitFood');
     const toast = document.getElementById('toast');
     const navButtons = document.querySelectorAll('.nav-btn');
     const tabContents = document.querySelectorAll('.tab-content');
+
+    // Suggest saved foods and fill their profile on an exact name match.
+    let foodLookupTimeout;
+    foodNameInput.addEventListener('input', () => {
+        clearTimeout(foodLookupTimeout);
+        foodNameHint.textContent = '';
+        submitFoodButton.disabled = false;
+        document.getElementById('servingUnit').value = 'grams';
+        document.getElementById('defaultServingSize').value = '100';
+        ['calories', 'protein', 'carbohydrates', 'fats'].forEach(id => {
+            document.getElementById(id).value = '';
+        });
+        const query = foodNameInput.value.trim();
+        if (!query) {
+            foodNameSuggestions.replaceChildren();
+            return;
+        }
+        foodLookupTimeout = setTimeout(async () => {
+            try {
+                const response = await fetch(`${API_BASE}/api/foods?search=${encodeURIComponent(query)}&sortBy=NAME&asc=true`);
+                if (!response.ok) return;
+                const foods = await response.json();
+                if (foodNameInput.value.trim().toLowerCase() !== query.toLowerCase()) return;
+                foodNameSuggestions.replaceChildren(...foods.map(food => {
+                    const option = document.createElement('option');
+                    option.value = food.foodName;
+                    return option;
+                }));
+                const exact = foods.find(food => food.foodName.toLowerCase() === query.toLowerCase());
+                if (exact) {
+                    document.getElementById('servingUnit').value = exact.servingUnit;
+                    document.getElementById('defaultServingSize').value = exact.defaultServingSize;
+                    document.getElementById('calories').value = exact.calories;
+                    document.getElementById('protein').value = exact.protein;
+                    document.getElementById('carbohydrates').value = exact.carbohydrates;
+                    document.getElementById('fats').value = exact.fats;
+                    submitFoodButton.disabled = true;
+                    foodNameHint.textContent = 'Saved food selected. Its nutrition details are filled in.';
+                }
+            } catch (error) {
+                console.error('Food lookup failed:', error);
+            }
+        }, 180);
+    });
+    addFoodForm.addEventListener('reset', () => {
+        submitFoodButton.disabled = false;
+        foodNameHint.textContent = '';
+        setTimeout(() => {
+            document.getElementById('defaultServingSize').value = '100';
+        }, 0);
+    });
 
     // --- Tab Navigation ---
     navButtons.forEach(btn => {
