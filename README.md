@@ -90,7 +90,7 @@ $env:USDA_API_KEY = "your_data_gov_api_key"
 
 Restart NutriTrack after setting the variable. The key is read only by the Java backend and must not be placed in browser code or committed to Git. If it is not configured or the service is unavailable, the catalog remains available for manual entry.
 
-For Windows or IDE runs, you can instead put `USDA_API_KEY=your_fresh_key` in the local `USDA_API_KEY.local` file in the project root. NutriTrack checks the environment first, then this optional local file. It is ignored by Git. Replace the example value with your key; do not commit the file. The launcher also loads this file before starting the desktop and browser app.
+For Windows or IDE runs, copy `USDA_API_KEY.local.example` to `USDA_API_KEY.local` in the project root, then replace `PASTE_FRESH_KEY_HERE` with your own key. NutriTrack checks the environment first, then this optional local file. `USDA_API_KEY.local` is ignored by Git, so never force-add or commit it. The launcher also loads it before starting the desktop and browser app.
 
 ### 4. Compile & Run Phase 0 Verification
 ```bash
