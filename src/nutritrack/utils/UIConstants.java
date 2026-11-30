@@ -11,11 +11,19 @@ public class UIConstants {
     private UIConstants() { }
 
     // Color Palette
+<<<<<<< HEAD
     public static final Color PRIMARY_COLOR = new Color(40, 67, 91);
     public static final Color PRIMARY_DARK = new Color(31, 53, 73);
     public static final Color ACCENT_COLOR = new Color(40, 67, 91);
     public static final Color DANGER_COLOR = new Color(40, 67, 91);
     public static final Color BACKGROUND_COLOR = new Color(242, 245, 248);
+=======
+    public static final Color PRIMARY_COLOR = new Color(111, 66, 193);    // Purple
+    public static final Color PRIMARY_DARK = new Color(78, 45, 145);
+    public static final Color ACCENT_COLOR = new Color(46, 160, 120);
+    public static final Color DANGER_COLOR = new Color(231, 76, 60);       // Soft Red
+    public static final Color BACKGROUND_COLOR = new Color(245, 247, 250); // Light Gray Background
+>>>>>>> 1731b05 (Add Member 3 features and verification files)
     public static final Color PANEL_BACKGROUND = Color.WHITE;
     public static final Color TEXT_PRIMARY = new Color(39, 50, 61);
     public static final Color TEXT_MUTED = new Color(100, 112, 124);

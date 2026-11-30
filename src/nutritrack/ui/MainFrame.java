@@ -8,10 +8,16 @@ import javax.swing.JTabbedPane;
 import javax.swing.WindowConstants;
 
 import nutritrack.utils.UIConstants;
+import nutritrack.integration.CurrentUserProvider;
 
 public class MainFrame extends JFrame {
 
     public MainFrame() {
+        this(null);
+    }
+
+    /** Pass Member 1's authenticated user provider to enable user-owned goals and weight history. */
+    public MainFrame(CurrentUserProvider currentUser) {
         super("NutriTrack - Food & Nutrition Calculator");
 
         setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
@@ -23,6 +29,7 @@ public class MainFrame extends JFrame {
         setLayout(new BorderLayout());
 
         JTabbedPane tabs = new JTabbedPane();
+<<<<<<< HEAD
         tabs.setFont(UIConstants.FONT_BODY);
         tabs.setBackground(UIConstants.BACKGROUND_COLOR);
         FoodManagementPanel foodPanel = new FoodManagementPanel();
@@ -41,6 +48,11 @@ public class MainFrame extends JFrame {
         tabs.addChangeListener(event -> {
             if (tabs.getSelectedComponent() == mealPanel) mealPanel.refreshCatalog();
         });
+=======
+        tabs.addTab("Member 3 Nutrition", new NutritionDashboardPanel(currentUser));
+        tabs.addTab("Food Catalog", new FoodManagementPanel());
+        tabs.addTab("Meal History", new MealHistoryPanel());
+>>>>>>> 1731b05 (Add Member 3 features and verification files)
 
         add(tabs, BorderLayout.CENTER);
     }

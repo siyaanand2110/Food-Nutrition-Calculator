@@ -1,6 +1,7 @@
 package nutritrack.service;
 
 import nutritrack.model.FoodItem;
+<<<<<<< HEAD
 import nutritrack.model.Meal;
 import nutritrack.model.Nutrition;
 
@@ -79,5 +80,24 @@ public class NutritionService {
 
     private static double round(double value) {
         return Math.round(value * 10.0) / 10.0;
+=======
+import nutritrack.model.Nutrition;
+
+/** Shared nutrition calculations for food portions and daily tracking. */
+public class NutritionService {
+    public Nutrition calculate(FoodItem food, double quantity) {
+        if (food == null) throw new IllegalArgumentException("Select a food item.");
+        if (!Double.isFinite(quantity) || quantity <= 0) {
+            throw new IllegalArgumentException("Quantity must be a positive number.");
+        }
+        return Nutrition.scale(food, quantity);
+    }
+
+    public double remainingCalories(double goal, double consumed) {
+        if (!Double.isFinite(goal) || goal < 0 || !Double.isFinite(consumed) || consumed < 0) {
+            throw new IllegalArgumentException("Calories must be valid non-negative numbers.");
+        }
+        return Math.max(0, goal - consumed);
+>>>>>>> 1731b05 (Add Member 3 features and verification files)
     }
 }
