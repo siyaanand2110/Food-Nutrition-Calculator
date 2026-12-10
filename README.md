@@ -48,6 +48,14 @@ Food-Nutrition-Calculator/
 |           |-- UIConstants.java         # Color palette & font styles
 ```
 
+The food catalog extends the existing `FoodItem`, `FoodDAO`, and `FoodService` rather
+than creating a second food table or parallel CRUD API. Food categories, optional
+brand/barcode metadata, and saved manual barcode lookups are stored in MySQL. The
+DAO adds the required columns and tables on first use without dropping existing
+records; `database/schema.sql` also contains the complete schema for a fresh database.
+Manual lookup is available on the Food Catalog page and in the desktop **Barcode
+Lookup** tab. It uses typed barcode numbers, not a camera.
+
 ---
 
 ## 🚀 Setup & Execution Guide
@@ -99,6 +107,19 @@ javac -d bin -sourcepath src $(find src -name "*.java")
 
 # Run Phase 0 verification suite
 java -cp bin nutritrack.Phase0Verification
+```
+
+Run Member 2's meal and food/barcode verification checks:
+
+```powershell
+java -cp "bin;lib\mysql-connector-j-26.10.0.jar" nutritrack.Member2Verification
+```
+
+The food checks use an isolated in-memory DAO. To additionally verify writes and
+persistence against the configured MySQL database, pass `--database`:
+
+```powershell
+java -cp "bin;lib\mysql-connector-j-26.10.0.jar" nutritrack.Member2Verification --database
 ```
 
 Run the local USDA mock verification (no API key or MySQL connection needed):

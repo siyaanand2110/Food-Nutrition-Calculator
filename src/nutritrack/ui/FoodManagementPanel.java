@@ -30,9 +30,12 @@ public class FoodManagementPanel extends JPanel {
     // Form Input Fields
     private JTextField txtFoodId;
     private JTextField txtFoodName;
+    private JTextField txtBrandName;
+    private JTextField txtBarcodeNumber;
     private JButton btnSearchOnline;
     private JTextArea lblOnlineStatus;
     private JComboBox<String> cmbServingUnit;
+    private JComboBox<String> cmbFoodCategory;
     private JTextField txtDefaultServingSize;
     private JTextField txtCalories;
     private JTextField txtProtein;
@@ -48,6 +51,8 @@ public class FoodManagementPanel extends JPanel {
     // Search and Sort Controls
     private JTextField txtSearch;
     private JComboBox<String> cmbSortCriterion;
+    private JComboBox<String> cmbFilterCategory;
+    private boolean reloadingCategoryOptions;
     private JCheckBox chkAscending;
 
     // Catalog Table
@@ -56,7 +61,8 @@ public class FoodManagementPanel extends JPanel {
 
     // Table Column Headers
     private static final String[] COLUMN_NAMES = {
-        "ID", "Food Name", "Unit", "Serving Size", "Calories (kcal)", "Protein (g)", "Carbs (g)", "Fats (g)"
+        "ID", "Food Name", "Brand", "Category", "Unit", "Serving Size", "Barcode",
+        "Calories (kcal)", "Protein (g)", "Carbs (g)", "Fats (g)"
     };
 
     /**
@@ -72,6 +78,7 @@ public class FoodManagementPanel extends JPanel {
     public FoodManagementPanel(FoodService foodService) {
         this.foodService = foodService;
         initializeUI();
+        loadCategoryOptions();
         loadFoodTableData();
     }
 
@@ -160,6 +167,11 @@ public class FoodManagementPanel extends JPanel {
         onlinePanel.add(lblOnlineStatus, BorderLayout.CENTER);
         cmbServingUnit = new JComboBox<>(new String[]{"grams", "ml", "cup", "pieces", "tablespoon"});
         cmbServingUnit.setEditable(true);
+        cmbFoodCategory = new JComboBox<>(new String[]{"Fruits", "Vegetables", "Dairy", "Grains",
+                "Protein", "Snacks", "Beverages", "Fast Food", "Other"});
+        cmbFoodCategory.setEditable(true);
+        txtBrandName = new JTextField(15);
+        txtBarcodeNumber = new JTextField(15);
         txtDefaultServingSize = new JTextField("100.0", 15);
         txtCalories = new JTextField(15);
         txtProtein = new JTextField(15);
@@ -168,6 +180,9 @@ public class FoodManagementPanel extends JPanel {
 
         int row = 0;
         addFormField(fieldsPanel, gbc, row++, "Food Name*:", txtFoodName);
+        addFormField(fieldsPanel, gbc, row++, "Brand:", txtBrandName);
+        addFormField(fieldsPanel, gbc, row++, "Category:", cmbFoodCategory);
+        addFormField(fieldsPanel, gbc, row++, "Barcode:", txtBarcodeNumber);
         addFormField(fieldsPanel, gbc, row++, "Online Search:", onlinePanel);
         addFormField(fieldsPanel, gbc, row++, "Serving Unit:", cmbServingUnit);
         addFormField(fieldsPanel, gbc, row++, "Default Serving Size*:", txtDefaultServingSize);
@@ -259,6 +274,10 @@ public class FoodManagementPanel extends JPanel {
         cmbSortCriterion = new JComboBox<>(new String[]{"Name", "Calories", "Protein", "Carbs", "Fats"});
         cmbSortCriterion.addActionListener(e -> onFilterOrSort());
 
+        cmbFilterCategory = new JComboBox<>(new String[]{"All categories", "Fruits", "Vegetables", "Dairy",
+                "Grains", "Protein", "Snacks", "Beverages", "Fast Food", "Other"});
+        cmbFilterCategory.addActionListener(e -> onFilterOrSort());
+
         chkAscending = new JCheckBox("Ascending", true);
         chkAscending.setOpaque(false);
         chkAscending.setFont(UIConstants.FONT_BODY);
@@ -273,6 +292,8 @@ public class FoodManagementPanel extends JPanel {
 
         toolbar.add(lblSearch);
         toolbar.add(txtSearch);
+        toolbar.add(new JLabel("Category:"));
+        toolbar.add(cmbFilterCategory);
         toolbar.add(lblSort);
         toolbar.add(cmbSortCriterion);
         toolbar.add(chkAscending);
@@ -293,11 +314,16 @@ public class FoodManagementPanel extends JPanel {
         tblFoods.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         tblFoods.getTableHeader().setFont(UIConstants.FONT_BOLD);
         tblFoods.getTableHeader().setBackground(UIConstants.BACKGROUND_COLOR);
+        tblFoods.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
+        int[] preferredColumnWidths = {40, 180, 75, 75, 50, 85, 85, 90, 70, 70, 65};
+        for (int i = 0; i < preferredColumnWidths.length; i++) {
+            tblFoods.getColumnModel().getColumn(i).setPreferredWidth(preferredColumnWidths[i]);
+        }
 
         // Center align numerical columns
         DefaultTableCellRenderer centerRenderer = new DefaultTableCellRenderer();
         centerRenderer.setHorizontalAlignment(JLabel.CENTER);
-        for (int i = 2; i < tblFoods.getColumnCount(); i++) {
+        for (int i = 5; i < tblFoods.getColumnCount(); i++) {
             tblFoods.getColumnModel().getColumn(i).setCellRenderer(centerRenderer);
         }
 
@@ -495,7 +521,12 @@ public class FoodManagementPanel extends JPanel {
         double carbs = ValidationUtils.parseNonNegativeDouble(txtCarbs.getText(), "Carbohydrates");
         double fats = ValidationUtils.parseNonNegativeDouble(txtFats.getText(), "Fats");
 
-        return new FoodItem(name, unit, servingSize, calories, protein, carbs, fats);
+        String brand = txtBrandName.getText().trim();
+        String category = cmbFoodCategory.getSelectedItem() == null
+                ? "Other" : cmbFoodCategory.getSelectedItem().toString().trim();
+        String barcode = txtBarcodeNumber.getText().trim();
+        return new FoodItem(name, unit, servingSize, calories, protein, carbs, fats,
+                brand, category, barcode);
     }
 
     /** Reuse a saved catalog profile when the typed name exactly matches it. */
@@ -526,6 +557,9 @@ public class FoodManagementPanel extends JPanel {
         txtFoodId.setText(String.valueOf(exactMatch.getFoodId()));
         cmbServingUnit.setSelectedItem(exactMatch.getServingUnit());
         txtDefaultServingSize.setText(String.valueOf(exactMatch.getDefaultServingSize()));
+        txtBrandName.setText(exactMatch.getBrandName());
+        cmbFoodCategory.setSelectedItem(exactMatch.getCategoryName());
+        txtBarcodeNumber.setText(exactMatch.getBarcodeNumber() == null ? "" : exactMatch.getBarcodeNumber());
         txtCalories.setText(String.valueOf(exactMatch.getCalories()));
         txtProtein.setText(String.valueOf(exactMatch.getProtein()));
         txtCarbs.setText(String.valueOf(exactMatch.getCarbohydrates()));
@@ -549,12 +583,15 @@ public class FoodManagementPanel extends JPanel {
         if (row != -1) {
             txtFoodId.setText(tableModel.getValueAt(row, 0).toString());
             txtFoodName.setText(tableModel.getValueAt(row, 1).toString());
-            cmbServingUnit.setSelectedItem(tableModel.getValueAt(row, 2).toString());
-            txtDefaultServingSize.setText(tableModel.getValueAt(row, 3).toString());
-            txtCalories.setText(tableModel.getValueAt(row, 4).toString());
-            txtProtein.setText(tableModel.getValueAt(row, 5).toString());
-            txtCarbs.setText(tableModel.getValueAt(row, 6).toString());
-            txtFats.setText(tableModel.getValueAt(row, 7).toString());
+            txtBrandName.setText(tableModel.getValueAt(row, 2).toString());
+            cmbFoodCategory.setSelectedItem(tableModel.getValueAt(row, 3).toString());
+            cmbServingUnit.setSelectedItem(tableModel.getValueAt(row, 4).toString());
+            txtDefaultServingSize.setText(tableModel.getValueAt(row, 5).toString());
+            txtBarcodeNumber.setText(tableModel.getValueAt(row, 6).toString());
+            txtCalories.setText(tableModel.getValueAt(row, 7).toString());
+            txtProtein.setText(tableModel.getValueAt(row, 8).toString());
+            txtCarbs.setText(tableModel.getValueAt(row, 9).toString());
+            txtFats.setText(tableModel.getValueAt(row, 10).toString());
 
             btnAdd.setEnabled(false);
             btnUpdate.setEnabled(true);
@@ -565,6 +602,9 @@ public class FoodManagementPanel extends JPanel {
     private void clearFormFields() {
         txtFoodId.setText("");
         txtFoodName.setText("");
+        txtBrandName.setText("");
+        txtBarcodeNumber.setText("");
+        cmbFoodCategory.setSelectedItem("Other");
         cmbServingUnit.setSelectedIndex(0);
         txtDefaultServingSize.setText("100.0");
         txtCalories.setText("");
@@ -583,10 +623,21 @@ public class FoodManagementPanel extends JPanel {
     }
 
     private void onFilterOrSort() {
-        String keyword = (txtSearch != null) ? txtSearch.getText().trim() : "";
-        List<FoodItem> items = foodService.searchFood(keyword);
+        if (reloadingCategoryOptions) return;
 
-        String criterion = (cmbSortCriterion != null) ? cmbSortCriterion.getSelectedItem().toString() : "Name";
+        String keyword = (txtSearch != null) ? txtSearch.getText().trim() : "";
+        Object selectedCategory = cmbFilterCategory == null ? null : cmbFilterCategory.getSelectedItem();
+        String category = selectedCategory == null || "All categories".equals(selectedCategory.toString())
+                ? "" : selectedCategory.toString();
+        List<FoodItem> items = category.isEmpty()
+                ? foodService.searchFood(keyword) : foodService.filterFoodsByCategory(category);
+        if (!category.isEmpty() && !keyword.isEmpty()) {
+            String normalized = keyword.toLowerCase();
+            items.removeIf(item -> !item.getFoodName().toLowerCase().contains(normalized));
+        }
+
+        Object selectedCriterion = cmbSortCriterion == null ? null : cmbSortCriterion.getSelectedItem();
+        String criterion = selectedCriterion == null ? "Name" : selectedCriterion.toString();
         boolean ascending = (chkAscending == null) || chkAscending.isSelected();
 
         List<FoodItem> sorted = foodService.getSortedFoods(items, criterion, ascending);
@@ -596,14 +647,40 @@ public class FoodManagementPanel extends JPanel {
             tableModel.addRow(new Object[]{
                 item.getFoodId(),
                 item.getFoodName(),
+                item.getBrandName(),
+                item.getCategoryName(),
                 item.getServingUnit(),
                 item.getDefaultServingSize(),
+                item.getBarcodeNumber() == null ? "" : item.getBarcodeNumber(),
                 item.getCalories(),
                 item.getProtein(),
                 item.getCarbohydrates(),
                 item.getFats()
             });
         }
+    }
+
+    private void loadCategoryOptions() {
+        List<String> categories = foodService.getFoodCategories();
+        if (categories.isEmpty()) return;
+        Object selectedFoodCategory = cmbFoodCategory.getSelectedItem();
+        Object selectedFilter = cmbFilterCategory.getSelectedItem();
+        reloadingCategoryOptions = true;
+        try {
+            cmbFoodCategory.removeAllItems();
+            cmbFoodCategory.setEditable(true);
+            cmbFilterCategory.removeAllItems();
+            cmbFilterCategory.addItem("All categories");
+            for (String category : categories) {
+                cmbFoodCategory.addItem(category);
+                cmbFilterCategory.addItem(category);
+            }
+            cmbFoodCategory.setSelectedItem(selectedFoodCategory == null ? "Other" : selectedFoodCategory);
+            cmbFilterCategory.setSelectedItem(selectedFilter == null ? "All categories" : selectedFilter);
+        } finally {
+            reloadingCategoryOptions = false;
+        }
+        onFilterOrSort();
     }
 
     /**

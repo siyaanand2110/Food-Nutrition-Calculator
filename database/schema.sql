@@ -2,16 +2,92 @@
 CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE nutritrack_db;
 
+CREATE TABLE IF NOT EXISTS food_categories (
+    category_id INT AUTO_INCREMENT PRIMARY KEY,
+    category_name VARCHAR(80) NOT NULL UNIQUE
+) ENGINE=InnoDB;
+
 CREATE TABLE IF NOT EXISTS food_items (
     food_id INT AUTO_INCREMENT PRIMARY KEY,
     food_name VARCHAR(100) NOT NULL UNIQUE,
+    brand_name VARCHAR(100) NULL,
+    category_id INT NULL,
     serving_unit VARCHAR(30) NOT NULL DEFAULT 'grams',
     default_serving_size DECIMAL(8, 2) NOT NULL DEFAULT 100.00,
     calories DECIMAL(8, 2) NOT NULL,
     protein DECIMAL(8, 2) NOT NULL DEFAULT 0.00,
     carbohydrates DECIMAL(8, 2) NOT NULL DEFAULT 0.00,
     fats DECIMAL(8, 2) NOT NULL DEFAULT 0.00,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    barcode_number VARCHAR(14) NULL UNIQUE,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_food_items_category FOREIGN KEY (category_id)
+        REFERENCES food_categories(category_id) ON DELETE SET NULL
+) ENGINE=InnoDB;
+
+SET @food_brand_column_sql = IF(
+    (SELECT COUNT(*) FROM information_schema.COLUMNS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'food_items' AND COLUMN_NAME = 'brand_name') = 0,
+    'ALTER TABLE food_items ADD COLUMN brand_name VARCHAR(100) NULL',
+    'SELECT 1'
+);
+PREPARE food_brand_column_stmt FROM @food_brand_column_sql;
+EXECUTE food_brand_column_stmt;
+DEALLOCATE PREPARE food_brand_column_stmt;
+
+SET @food_category_column_sql = IF(
+    (SELECT COUNT(*) FROM information_schema.COLUMNS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'food_items' AND COLUMN_NAME = 'category_id') = 0,
+    'ALTER TABLE food_items ADD COLUMN category_id INT NULL',
+    'SELECT 1'
+);
+PREPARE food_category_column_stmt FROM @food_category_column_sql;
+EXECUTE food_category_column_stmt;
+DEALLOCATE PREPARE food_category_column_stmt;
+
+SET @food_barcode_column_sql = IF(
+    (SELECT COUNT(*) FROM information_schema.COLUMNS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'food_items' AND COLUMN_NAME = 'barcode_number') = 0,
+    'ALTER TABLE food_items ADD COLUMN barcode_number VARCHAR(14) NULL',
+    'SELECT 1'
+);
+PREPARE food_barcode_column_stmt FROM @food_barcode_column_sql;
+EXECUTE food_barcode_column_stmt;
+DEALLOCATE PREPARE food_barcode_column_stmt;
+
+SET @food_barcode_index_sql = IF(
+    (SELECT COUNT(*) FROM information_schema.STATISTICS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'food_items'
+       AND COLUMN_NAME = 'barcode_number' AND NON_UNIQUE = 0) = 0,
+    'CREATE UNIQUE INDEX uq_food_items_barcode ON food_items (barcode_number)',
+    'SELECT 1'
+);
+PREPARE food_barcode_index_stmt FROM @food_barcode_index_sql;
+EXECUTE food_barcode_index_stmt;
+DEALLOCATE PREPARE food_barcode_index_stmt;
+
+SET @food_category_fk_sql = IF(
+    (SELECT COUNT(*) FROM information_schema.TABLE_CONSTRAINTS
+     WHERE CONSTRAINT_SCHEMA = DATABASE() AND TABLE_NAME = 'food_items'
+       AND CONSTRAINT_NAME = 'fk_food_items_category') = 0,
+    'ALTER TABLE food_items ADD CONSTRAINT fk_food_items_category FOREIGN KEY (category_id) REFERENCES food_categories(category_id) ON DELETE SET NULL',
+    'SELECT 1'
+);
+PREPARE food_category_fk_stmt FROM @food_category_fk_sql;
+EXECUTE food_category_fk_stmt;
+DEALLOCATE PREPARE food_category_fk_stmt;
+
+INSERT INTO food_categories (category_name) VALUES
+    ('Fruits'), ('Vegetables'), ('Dairy'), ('Grains'), ('Protein'),
+    ('Snacks'), ('Beverages'), ('Fast Food'), ('Other')
+ON DUPLICATE KEY UPDATE category_name = VALUES(category_name);
+
+CREATE TABLE IF NOT EXISTS scanned_products (
+    scan_id INT AUTO_INCREMENT PRIMARY KEY,
+    food_id INT NOT NULL UNIQUE,
+    barcode_number VARCHAR(14) NOT NULL,
+    scanned_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    CONSTRAINT fk_scanned_products_food FOREIGN KEY (food_id)
+        REFERENCES food_items(food_id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 CREATE TABLE IF NOT EXISTS meals (
@@ -43,3 +119,7 @@ INSERT INTO food_items (food_name, serving_unit, default_serving_size, calories,
 ('Chicken Breast', 'grams', 100.00, 165.00, 31.00, 0.00, 3.60),
 ('White Rice', 'grams', 100.00, 130.00, 2.70, 28.20, 0.30)
 ON DUPLICATE KEY UPDATE food_name=food_name;
+
+UPDATE food_items
+SET category_id = (SELECT category_id FROM food_categories WHERE category_name = 'Other')
+WHERE category_id IS NULL;

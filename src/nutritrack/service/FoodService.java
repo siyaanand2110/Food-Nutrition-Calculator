@@ -1,6 +1,7 @@
 package nutritrack.service;
 
 import nutritrack.database.FoodDAO;
+import nutritrack.model.FoodComparison;
 import nutritrack.model.FoodItem;
 import nutritrack.model.FoodSearchResult;
 import nutritrack.utils.ValidationUtils;
@@ -9,6 +10,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.io.IOException;
+import java.sql.SQLException;
 
 /**
  * Service Layer for Food Management.
@@ -49,6 +51,8 @@ public class FoodService {
      */
     public boolean addFood(FoodItem food) {
         validateFoodItem(food);
+        ensureCategoryExists(food.getCategoryName());
+        validateUniqueBarcode(food);
         return foodDAO.insert(food);
     }
 
@@ -63,6 +67,8 @@ public class FoodService {
         if (food.getFoodId() <= 0) {
             throw new IllegalArgumentException("Cannot update food without a valid positive food ID.");
         }
+        ensureCategoryExists(food.getCategoryName());
+        validateUniqueBarcode(food);
         return foodDAO.update(food);
     }
 
@@ -101,6 +107,66 @@ public class FoodService {
      */
     public List<FoodItem> searchFood(String name) {
         return foodDAO.searchByName(name);
+    }
+
+    public List<String> getFoodCategories() {
+        return foodDAO.findCategories();
+    }
+
+    public void ensureDatabaseReady() throws SQLException {
+        foodDAO.initializeExtendedSchema();
+    }
+
+    public boolean addFoodCategory(String categoryName) {
+        if (categoryName == null || categoryName.trim().isEmpty()) {
+            throw new IllegalArgumentException("Category name is required.");
+        }
+        String normalized = categoryName.trim();
+        if (normalized.length() > 80) {
+            throw new IllegalArgumentException("Category cannot exceed 80 characters.");
+        }
+        for (String existing : foodDAO.findCategories()) {
+            if (existing.equalsIgnoreCase(normalized)) return false;
+        }
+        return foodDAO.insertCategory(normalized);
+    }
+
+    public List<FoodItem> filterFoodsByCategory(String categoryName) {
+        if (categoryName == null || categoryName.trim().isEmpty()
+                || "All".equalsIgnoreCase(categoryName.trim())) {
+            return getAllFoods();
+        }
+        return foodDAO.findByCategory(categoryName.trim());
+    }
+
+    public FoodItem searchFoodByBarcode(String barcodeNumber) {
+        if (barcodeNumber == null || barcodeNumber.trim().isEmpty()) {
+            throw new IllegalArgumentException("Barcode number is required.");
+        }
+        validateBarcode(barcodeNumber);
+        return foodDAO.findByBarcode(barcodeNumber.trim());
+    }
+
+    public boolean saveScannedProduct(int foodId) {
+        if (foodId <= 0) throw new IllegalArgumentException("Food ID must be positive.");
+        FoodItem food = foodDAO.findById(foodId);
+        if (food == null || food.getBarcodeNumber() == null) {
+            throw new IllegalArgumentException("Only a catalog food with a barcode can be saved as scanned.");
+        }
+        return foodDAO.saveScannedProduct(foodId);
+    }
+
+    public List<FoodItem> getSavedScannedProducts() {
+        return foodDAO.findScannedProducts();
+    }
+
+    public boolean removeSavedScannedProduct(int foodId) {
+        if (foodId <= 0) throw new IllegalArgumentException("Food ID must be positive.");
+        return foodDAO.deleteScannedProduct(foodId);
+    }
+
+    public List<FoodComparison.NutrientResult> compareFoods(List<FoodItem> foods) {
+        return FoodComparison.compare(foods);
     }
 
     /** Searches the USDA catalog without writing to the local food table. */
@@ -178,6 +244,31 @@ public class FoodService {
         }
         if (food.getProtein() < 0 || food.getCarbohydrates() < 0 || food.getFats() < 0) {
             throw new IllegalArgumentException("Macronutrients (Protein, Carbs, Fats) cannot be negative.");
+        }
+        validateBarcode(food.getBarcodeNumber());
+    }
+
+    private void validateBarcode(String barcodeNumber) {
+        if (barcodeNumber != null && !barcodeNumber.trim().isEmpty()
+                && !barcodeNumber.trim().matches("\\d{8,14}")) {
+            throw new IllegalArgumentException("Barcode must contain 8 to 14 digits.");
+        }
+    }
+
+    private void validateUniqueBarcode(FoodItem food) {
+        if (food.getBarcodeNumber() == null) return;
+        FoodItem existing = foodDAO.findByBarcode(food.getBarcodeNumber());
+        if (existing != null && existing.getFoodId() != food.getFoodId()) {
+            throw new IllegalArgumentException("This barcode is already assigned to another food item.");
+        }
+    }
+
+    private void ensureCategoryExists(String categoryName) {
+        for (String existing : foodDAO.findCategories()) {
+            if (existing.equalsIgnoreCase(categoryName)) return;
+        }
+        if (!foodDAO.insertCategory(categoryName)) {
+            throw new IllegalArgumentException("Could not save food category. Check the database connection.");
         }
     }
 }

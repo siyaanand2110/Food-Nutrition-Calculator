@@ -26,6 +26,7 @@ public class MainFrame extends JFrame {
         tabs.setFont(UIConstants.FONT_BODY);
         tabs.setBackground(UIConstants.BACKGROUND_COLOR);
         FoodManagementPanel foodPanel = new FoodManagementPanel();
+        BarcodePanel barcodePanel = new BarcodePanel();
         MealCreationPanel mealPanel = new MealCreationPanel();
         NutritionDashboardPanel nutritionPanel = new NutritionDashboardPanel();
         MealHistoryPanel historyPanel = new MealHistoryPanel();
@@ -35,11 +36,13 @@ public class MainFrame extends JFrame {
             historyPanel.refreshHistory();
         });
         tabs.addTab("Food Catalog", foodPanel);
+        tabs.addTab("Barcode Lookup", barcodePanel);
         tabs.addTab("Meal Builder", mealPanel);
         tabs.addTab("Nutrition Dashboard", nutritionPanel);
         tabs.addTab("Meal History", historyPanel);
         tabs.addChangeListener(event -> {
             if (tabs.getSelectedComponent() == mealPanel) mealPanel.refreshCatalog();
+            if (tabs.getSelectedComponent() == barcodePanel) barcodePanel.refreshSavedProducts();
         });
 
         add(tabs, BorderLayout.CENTER);

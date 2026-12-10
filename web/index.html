@@ -64,6 +64,22 @@
 
                         <div class="form-row">
                             <div class="form-group">
+                                <label for="brandName">Brand</label>
+                                <input type="text" id="brandName" maxlength="100" placeholder="Optional brand">
+                            </div>
+                            <div class="form-group">
+                                <label for="foodCategory">Category</label>
+                                <select id="foodCategory"><option value="Other">Other</option></select>
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="barcodeNumber">Barcode number (optional)</label>
+                            <input type="text" id="barcodeNumber" inputmode="numeric" pattern="[0-9]{8,14}" maxlength="14" placeholder="8–14 digits">
+                        </div>
+
+                        <div class="form-row">
+                            <div class="form-group">
                                 <label for="servingUnit">Serving Unit</label>
                                 <select id="servingUnit" name="servingUnit">
                                     <option value="grams">grams (g)</option>
@@ -119,6 +135,10 @@
                             <div class="search-box">
                                 <input type="text" id="foodSearch" placeholder="🔍 Search food by name...">
                             </div>
+                            <div class="sort-box">
+                                <label for="categoryFilter">Category:</label>
+                                <select id="categoryFilter"><option value="">All categories</option></select>
+                            </div>
                             <!-- Sort -->
                             <div class="sort-box">
                                 <label for="foodSort">Sort:</label>
@@ -141,9 +161,13 @@
                         <table class="data-table">
                             <thead>
                                 <tr>
+                                    <th>Compare</th>
                                     <th>ID</th>
                                     <th>Food Name</th>
+                                    <th>Brand</th>
+                                    <th>Category</th>
                                     <th>Serving</th>
+                                    <th>Barcode</th>
                                     <th>Calories</th>
                                     <th>Protein</th>
                                     <th>Carbs</th>
@@ -153,13 +177,68 @@
                             </thead>
                             <tbody id="foodTableBody">
                                 <tr>
-                                    <td colspan="8" class="text-center text-muted">Loading foods from MySQL database...</td>
+                                    <td colspan="12" class="text-center text-muted">Loading foods from MySQL database...</td>
                                 </tr>
                             </tbody>
                         </table>
                     </div>
                 </div>
             </div>
+
+            <section class="module-grid">
+                <div class="card">
+                    <div class="card-header"><h3>Manual barcode lookup</h3></div>
+                    <form id="barcodeLookupForm">
+                        <p class="text-muted">Enter a product barcode manually. This does not use a camera or scanner.</p>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="barcodeLookup">Barcode (8–14 digits)</label>
+                                <input id="barcodeLookup" inputmode="numeric" pattern="[0-9]{8,14}" maxlength="14" required>
+                            </div>
+                            <div class="form-group lookup-action">
+                                <button class="btn btn-primary" type="submit">Look up product</button>
+                            </div>
+                        </div>
+                        <div id="barcodeResult" class="barcode-result text-muted" aria-live="polite">No barcode lookup yet.</div>
+                        <div class="form-actions">
+                            <button id="saveScannedProduct" class="btn btn-secondary" type="button" hidden>Save to scanned products</button>
+                            <button id="addMissingBarcodeFood" class="btn btn-secondary" type="button" hidden>Add this barcode as a new food</button>
+                        </div>
+                    </form>
+                </div>
+                <div class="card">
+                    <div class="card-header"><h3>Food categories</h3></div>
+                    <form id="addCategoryForm">
+                        <label for="newCategoryName">Add a category</label>
+                        <div class="form-row">
+                            <input id="newCategoryName" maxlength="80" required placeholder="e.g. Frozen">
+                            <button class="btn btn-secondary" type="submit">Add category</button>
+                        </div>
+                        <small id="categoryStatus" class="text-muted" aria-live="polite"></small>
+                    </form>
+                </div>
+            </section>
+
+            <section class="card module-card">
+                <div class="card-header flex-header">
+                    <h3>Saved / scanned products</h3>
+                    <button id="refreshScannedProducts" class="btn btn-secondary" type="button">Refresh</button>
+                </div>
+                <div class="table-responsive">
+                    <table class="data-table">
+                        <thead><tr><th>Product</th><th>Brand</th><th>Barcode</th><th>Serving</th><th>Action</th></tr></thead>
+                        <tbody id="scannedProductsBody"><tr><td colspan="5" class="text-center text-muted">Loading saved products…</td></tr></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section class="card module-card">
+                <div class="card-header flex-header">
+                    <h3>Food comparison</h3>
+                    <button id="compareFoods" class="btn btn-secondary" type="button">Compare selected foods</button>
+                </div>
+                <div id="comparisonResults" class="comparison-results text-muted">Select two or more foods in the catalog.</div>
+            </section>
         </section>
 
         <!-- Application modules -->
