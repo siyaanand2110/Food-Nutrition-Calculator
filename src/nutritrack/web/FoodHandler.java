@@ -13,6 +13,7 @@ import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+import java.sql.SQLException;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -44,7 +45,7 @@ public class FoodHandler implements HttpHandler {
 
         // Enable CORS (Cross-Origin Resource Sharing)
         exchange.getResponseHeaders().set("Access-Control-Allow-Origin", "*");
-        exchange.getResponseHeaders().set("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS");
+        exchange.getResponseHeaders().set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
         exchange.getResponseHeaders().set("Access-Control-Allow-Headers", "Content-Type");
 
         if (method.equals("OPTIONS")) {
@@ -52,7 +53,30 @@ public class FoodHandler implements HttpHandler {
             return;
         }
 
+        if (!path.endsWith("/search-online")) {
+            try {
+                foodService.ensureDatabaseReady();
+            } catch (SQLException e) {
+                System.err.println("[FoodHandler ERROR] Food database unavailable: " + e.getMessage());
+                sendJsonResponse(exchange, 503,
+                        "{\"error\":\"Food database is unavailable. Check the MySQL connection settings.\"}");
+                return;
+            }
+        }
+
         try {
+            if (path.endsWith("/categories")) {
+                handleCategories(exchange, method);
+                return;
+            }
+            if (path.endsWith("/barcode")) {
+                handleBarcodeLookup(exchange, query);
+                return;
+            }
+            if (path.endsWith("/scanned")) {
+                handleScannedProducts(exchange, method, query);
+                return;
+            }
             if (path.endsWith("/search-online")) {
                 if (method.equals("POST")) {
                     handleOnlineSearch(exchange);
@@ -70,6 +94,9 @@ public class FoodHandler implements HttpHandler {
                 case "POST":
                     handlePost(exchange);
                     break;
+                case "PUT":
+                    handlePut(exchange);
+                    break;
                 case "DELETE":
                     handleDelete(exchange, query);
                     break;
@@ -77,6 +104,8 @@ public class FoodHandler implements HttpHandler {
                     sendJsonResponse(exchange, 405, "{\"error\":\"Method Not Allowed\"}");
                     break;
             }
+        } catch (IllegalArgumentException e) {
+            sendJsonResponse(exchange, 400, "{\"error\":\"" + escapeJson(e.getMessage()) + "\"}");
         } catch (Exception e) {
             System.err.println("[FoodHandler ERROR] " + e.getMessage());
             sendJsonResponse(exchange, 500, "{\"error\":\"" + escapeJson(e.getMessage()) + "\"}");
@@ -164,11 +193,27 @@ public class FoodHandler implements HttpHandler {
      */
     private void handleGet(HttpExchange exchange, String query) throws IOException {
         Map<String, String> queryParams = parseQueryParams(query);
+        String barcode = queryParams.get("barcode");
+        if (barcode != null) {
+            FoodItem food = foodService.searchFoodByBarcode(barcode);
+            if (food == null) {
+                sendJsonResponse(exchange, 404, "{\"error\":\"No food product was found for this barcode.\"}");
+            } else {
+                sendJsonResponse(exchange, 200, foodToJson(food));
+            }
+            return;
+        }
         String search = queryParams.getOrDefault("search", "");
+        String category = queryParams.getOrDefault("category", "");
         String sortBy = queryParams.getOrDefault("sortBy", "NAME");
         boolean ascending = Boolean.parseBoolean(queryParams.getOrDefault("asc", "true"));
 
-        List<FoodItem> foods = foodService.searchFood(search);
+        List<FoodItem> foods = category.isEmpty()
+                ? foodService.searchFood(search) : foodService.filterFoodsByCategory(category);
+        if (!category.isEmpty() && !search.trim().isEmpty()) {
+            String keyword = search.trim().toLowerCase();
+            foods.removeIf(food -> !food.getFoodName().toLowerCase().contains(keyword));
+        }
         List<FoodItem> sortedFoods = foodService.getSortedFoods(foods, sortBy, ascending);
 
         StringBuilder json = new StringBuilder("[");
@@ -187,16 +232,7 @@ public class FoodHandler implements HttpHandler {
      * Handles POST /api/foods (Creates a new FoodItem from JSON or form payload)
      */
     private void handlePost(HttpExchange exchange) throws IOException {
-        InputStreamReader isr = new InputStreamReader(exchange.getRequestBody(), StandardCharsets.UTF_8);
-        BufferedReader br = new BufferedReader(isr);
-        StringBuilder body = new StringBuilder();
-        String line;
-        while ((line = br.readLine()) != null) {
-            body.append(line);
-        }
-
-        String rawData = body.toString();
-        Map<String, String> params = parseBodyParams(rawData);
+        Map<String, String> params = readBodyParams(exchange);
 
         try {
             String name = params.get("foodName");
@@ -207,7 +243,10 @@ public class FoodHandler implements HttpHandler {
             double carbs = Double.parseDouble(params.getOrDefault("carbohydrates", "0.0"));
             double fats = Double.parseDouble(params.getOrDefault("fats", "0.0"));
 
-            FoodItem food = new FoodItem(name, unit, servingSize, calories, protein, carbs, fats);
+            FoodItem food = new FoodItem(name, unit, servingSize, calories, protein, carbs, fats,
+                    params.getOrDefault("brandName", ""),
+                    params.getOrDefault("categoryName", "Other"),
+                    params.getOrDefault("barcodeNumber", ""));
             boolean success = foodService.addFood(food);
 
             if (success) {
@@ -219,6 +258,108 @@ public class FoodHandler implements HttpHandler {
         } catch (IllegalArgumentException e) {
             sendJsonResponse(exchange, 400, "{\"success\":false,\"message\":\"" + escapeJson(e.getMessage()) + "\"}");
         }
+    }
+
+    private void handlePut(HttpExchange exchange) throws IOException {
+        Map<String, String> params = readBodyParams(exchange);
+        try {
+            int foodId = parseIntegerParam(params.getOrDefault("foodId", "0"));
+            FoodItem food = new FoodItem(foodId,
+                    params.get("foodName"),
+                    params.getOrDefault("servingUnit", "grams"),
+                    Double.parseDouble(params.getOrDefault("defaultServingSize", "100")),
+                    Double.parseDouble(params.getOrDefault("calories", "0")),
+                    Double.parseDouble(params.getOrDefault("protein", "0")),
+                    Double.parseDouble(params.getOrDefault("carbohydrates", "0")),
+                    Double.parseDouble(params.getOrDefault("fats", "0")),
+                    params.getOrDefault("brandName", ""),
+                    params.getOrDefault("categoryName", "Other"),
+                    params.getOrDefault("barcodeNumber", ""));
+            if (foodService.updateFood(food)) {
+                sendJsonResponse(exchange, 200, "{\"success\":true,\"message\":\"Food item updated successfully.\"}");
+            } else {
+                sendJsonResponse(exchange, 400, "{\"success\":false,\"message\":\"Food item could not be updated.\"}");
+            }
+        } catch (NumberFormatException e) {
+            sendJsonResponse(exchange, 400, "{\"success\":false,\"message\":\"Enter valid numeric values and food ID.\"}");
+        } catch (IllegalArgumentException e) {
+            sendJsonResponse(exchange, 400, "{\"success\":false,\"message\":\"" + escapeJson(e.getMessage()) + "\"}");
+        }
+    }
+
+    private void handleCategories(HttpExchange exchange, String method) throws IOException {
+        if ("GET".equals(method)) {
+            List<String> categories = foodService.getFoodCategories();
+            StringBuilder json = new StringBuilder("[");
+            for (int i = 0; i < categories.size(); i++) {
+                if (i > 0) json.append(',');
+                json.append('"').append(escapeJson(categories.get(i))).append('"');
+            }
+            sendJsonResponse(exchange, 200, json.append(']').toString());
+            return;
+        }
+        if ("POST".equals(method)) {
+            String categoryName = readBodyParams(exchange).get("categoryName");
+            boolean added = foodService.addFoodCategory(categoryName);
+            if (added) {
+                sendJsonResponse(exchange, 201, "{\"success\":true,\"message\":\"Category added.\"}");
+            } else {
+                sendJsonResponse(exchange, 409, "{\"success\":false,\"message\":\"That category already exists.\"}");
+            }
+            return;
+        }
+        sendJsonResponse(exchange, 405, "{\"error\":\"Method Not Allowed\"}");
+    }
+
+    private void handleBarcodeLookup(HttpExchange exchange, String query) throws IOException {
+        if (!"GET".equalsIgnoreCase(exchange.getRequestMethod())) {
+            sendJsonResponse(exchange, 405, "{\"error\":\"Method Not Allowed\"}");
+            return;
+        }
+        Map<String, String> params = parseQueryParams(query);
+        String barcode = params.getOrDefault("number", params.getOrDefault("barcode", ""));
+        FoodItem food = foodService.searchFoodByBarcode(barcode);
+        if (food == null) {
+            sendJsonResponse(exchange, 404, "{\"error\":\"No food product was found for this barcode.\"}");
+        } else {
+            sendJsonResponse(exchange, 200, foodToJson(food));
+        }
+    }
+
+    private void handleScannedProducts(HttpExchange exchange, String method, String query) throws IOException {
+        if ("GET".equals(method)) {
+            sendFoods(exchange, foodService.getSavedScannedProducts());
+            return;
+        }
+        if ("POST".equals(method)) {
+            Map<String, String> params = readBodyParams(exchange);
+            try {
+                int foodId = parseIntegerParam(params.getOrDefault("foodId", "0"));
+                if (foodService.saveScannedProduct(foodId)) {
+                    sendJsonResponse(exchange, 200, "{\"success\":true,\"message\":\"Scanned product saved.\"}");
+                } else {
+                    sendJsonResponse(exchange, 400, "{\"success\":false,\"message\":\"Product could not be saved.\"}");
+                }
+            } catch (NumberFormatException e) {
+                sendJsonResponse(exchange, 400, "{\"success\":false,\"message\":\"Enter a valid food ID.\"}");
+            }
+            return;
+        }
+        if ("DELETE".equals(method)) {
+            Map<String, String> params = parseQueryParams(query);
+            try {
+                int foodId = Integer.parseInt(params.getOrDefault("id", "0"));
+                if (foodService.removeSavedScannedProduct(foodId)) {
+                    sendJsonResponse(exchange, 200, "{\"success\":true,\"message\":\"Saved product removed.\"}");
+                } else {
+                    sendJsonResponse(exchange, 404, "{\"success\":false,\"message\":\"Saved product was not found.\"}");
+                }
+            } catch (NumberFormatException e) {
+                sendJsonResponse(exchange, 400, "{\"success\":false,\"message\":\"Enter a valid food ID.\"}");
+            }
+            return;
+        }
+        sendJsonResponse(exchange, 405, "{\"error\":\"Method Not Allowed\"}");
     }
 
     /**
@@ -250,10 +391,14 @@ public class FoodHandler implements HttpHandler {
 
     private String foodToJson(FoodItem f) {
         return String.format(
-            "{\"foodId\":%d,\"foodName\":\"%s\",\"servingUnit\":\"%s\",\"defaultServingSize\":%.2f,"
+            "{\"foodId\":%d,\"foodName\":\"%s\",\"brandName\":\"%s\",\"categoryName\":\"%s\","
+            + "\"barcodeNumber\":%s,\"servingUnit\":\"%s\",\"defaultServingSize\":%.2f,"
             + "\"calories\":%.2f,\"protein\":%.2f,\"carbohydrates\":%.2f,\"fats\":%.2f}",
             f.getFoodId(),
             escapeJson(f.getFoodName()),
+            escapeJson(f.getBrandName()),
+            escapeJson(f.getCategoryName()),
+            f.getBarcodeNumber() == null ? "null" : "\"" + escapeJson(f.getBarcodeNumber()) + "\"",
             escapeJson(f.getServingUnit()),
             f.getDefaultServingSize(),
             f.getCalories(),
@@ -261,6 +406,34 @@ public class FoodHandler implements HttpHandler {
             f.getCarbohydrates(),
             f.getFats()
         );
+    }
+
+    private void sendFoods(HttpExchange exchange, List<FoodItem> foods) throws IOException {
+        StringBuilder json = new StringBuilder("[");
+        for (int i = 0; i < foods.size(); i++) {
+            if (i > 0) json.append(',');
+            json.append(foodToJson(foods.get(i)));
+        }
+        sendJsonResponse(exchange, 200, json.append(']').toString());
+    }
+
+    private Map<String, String> readBodyParams(HttpExchange exchange) throws IOException {
+        StringBuilder body = new StringBuilder();
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(
+                exchange.getRequestBody(), StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = reader.readLine()) != null) body.append(line);
+        }
+        return parseBodyParams(body.toString());
+    }
+
+    private int parseIntegerParam(String value) {
+        double numeric = Double.parseDouble(value);
+        if (!Double.isFinite(numeric) || numeric != Math.rint(numeric)
+                || numeric < Integer.MIN_VALUE || numeric > Integer.MAX_VALUE) {
+            throw new NumberFormatException("Expected an integer.");
+        }
+        return (int) numeric;
     }
 
     private void sendJsonResponse(HttpExchange exchange, int statusCode, String jsonResponse) throws IOException {
