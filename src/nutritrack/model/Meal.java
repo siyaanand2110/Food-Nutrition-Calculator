@@ -62,7 +62,7 @@ public class Meal {
         }
         for (MealItem existing : mealItems) {
             if (existing.getFoodItem().getFoodId() == item.getFoodItem().getFoodId()) {
-                existing.setQuantity(existing.getQuantity() + item.getQuantity());
+                existing.addPortion(item);
                 return;
             }
         }

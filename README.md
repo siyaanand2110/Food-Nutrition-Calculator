@@ -5,6 +5,12 @@ Food Nutrition Calculator is a Java-based application designed to help users und
 
 A desktop dietary management and nutrition calculation application built with **Java Swing, JDBC, and MySQL**, developed by a 4-member student team.
 
+## Requirements
+
+- JDK 11 or newer (the project uses Java's built-in HTTP client).
+- MySQL for saving foods, meals, history and reports.
+- Open the inner `Food-Nutrition-Calculator` directory as the VS Code project folder; it contains `src`, `lib` and `.vscode`.
+
 ---
 
 ## 📋 Project Structure
@@ -108,6 +114,8 @@ java -cp "bin;lib\mysql-connector-j-26.10.0.jar" nutritrack.USDAApiVerification
 ```
 
 ### 5. Run the integrated web application
+
+On Windows, you can also double-click `Start NutriTrack Web App.bat`. It compiles the Java sources first and then launches the desktop and browser app.
 
 From the project root in PowerShell, compile the Java sources and start the single web server:
 

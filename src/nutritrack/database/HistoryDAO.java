@@ -51,7 +51,15 @@ public class HistoryDAO {
                         rs.getDouble("fats")
                     );
 
-                    MealItem item = new MealItem(rs.getInt("meal_item_id"), food, rs.getDouble("quantity"));
+                    Nutrition savedNutrition = new Nutrition(
+                        rs.getDouble("calculated_calories"),
+                        rs.getDouble("calculated_protein"),
+                        rs.getDouble("calculated_carbs"),
+                        rs.getDouble("calculated_fats")
+                    );
+                    MealItem item = new MealItem(
+                        rs.getInt("meal_item_id"), food, rs.getDouble("quantity"), savedNutrition
+                    );
                     currentMeal.addMealItem(item);
                 }
             }

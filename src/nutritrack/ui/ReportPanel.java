@@ -9,7 +9,6 @@ import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import java.awt.*;
 import java.io.IOException;
-import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.YearMonth;
 
@@ -114,7 +113,7 @@ public class ReportPanel extends JPanel {
         chooser.setSelectedFile(new java.io.File("nutrition-report.csv"));
         if (chooser.showSaveDialog(this) == JFileChooser.APPROVE_OPTION) {
             try {
-                CSVReportExporter.export(currentReport, chooser.getSelectedFile().toPath());
+                CSVReportExporter.export(currentReport, chooser.getSelectedFile());
                 JOptionPane.showMessageDialog(this, "CSV report saved successfully.");
             } catch (IOException ex) {
                 JOptionPane.showMessageDialog(this, "Could not save CSV: " + ex.getMessage(),

@@ -12,6 +12,7 @@ public class MealItem {
     private int mealItemId;
     private FoodItem foodItem;
     private double quantity;
+    private Nutrition nutritionSnapshot;
 
     /**
      * Constructor for creating a new line item in a meal before persistence.
@@ -31,9 +32,15 @@ public class MealItem {
      * @param quantity The portion quantity
      */
     public MealItem(int mealItemId, FoodItem foodItem, double quantity) {
+        this(mealItemId, foodItem, quantity, null);
+    }
+
+    /** Constructor for persisted line items with their saved nutrition values. */
+    public MealItem(int mealItemId, FoodItem foodItem, double quantity, Nutrition nutritionSnapshot) {
         setMealItemId(mealItemId);
         setFoodItem(foodItem);
         setQuantity(quantity);
+        this.nutritionSnapshot = copyNutrition(nutritionSnapshot);
     }
 
     // --- Domain Calculation Methods ---
@@ -52,7 +59,25 @@ public class MealItem {
      * Returns the scaled nutrition profile for this item.
      */
     public Nutrition getScaledNutrition() {
-        return Nutrition.scale(foodItem, quantity);
+        return nutritionSnapshot == null
+                ? Nutrition.scale(foodItem, quantity)
+                : copyNutrition(nutritionSnapshot);
+    }
+
+    /** Merges another portion while preserving saved nutrition totals when present. */
+    public void addPortion(MealItem other) {
+        if (other == null || foodItem.getFoodId() != other.foodItem.getFoodId()) {
+            throw new IllegalArgumentException("Only portions of the same food item can be merged.");
+        }
+        Nutrition combinedNutrition = getScaledNutrition().add(other.getScaledNutrition());
+        setQuantity(quantity + other.quantity);
+        nutritionSnapshot = combinedNutrition;
+    }
+
+    private static Nutrition copyNutrition(Nutrition nutrition) {
+        if (nutrition == null) return null;
+        return new Nutrition(nutrition.getTotalCalories(), nutrition.getTotalProtein(),
+                nutrition.getTotalCarbs(), nutrition.getTotalFats());
     }
 
     public double getCalculatedCalories() {

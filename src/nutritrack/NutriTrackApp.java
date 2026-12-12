@@ -1,38 +1,41 @@
-
 package nutritrack;
 
 import java.io.IOException;
-import java.awt.Desktop;
-import java.net.URI;
+import javax.swing.SwingUtilities;
+import javax.swing.UIManager;
+import nutritrack.ui.MainFrame;
+import nutritrack.utils.UIConstants;
 
 public class NutriTrackApp {
 
     public static void main(String[] args) {
-
         try {
-            // Start the web server
             NutriTrackServer.startServer();
+        } catch (IOException e) {
+            System.err.println("Could not start the NutriTrack web server: " + e.getMessage());
+        }
 
-            System.out.println("======================================");
-            System.out.println("   NUTRITRACK WEBSITE IS RUNNING!");
-            System.out.println("======================================");
-            System.out.println("Open: http://localhost:8081/");
-
-            // Open website in the default browser
-            if (Desktop.isDesktopSupported()) {
-                Desktop.getDesktop().browse(
-                    new URI("http://localhost:8081/")
+        SwingUtilities.invokeLater(() -> {
+            try {
+                UIManager.setLookAndFeel(
+                    UIManager.getSystemLookAndFeelClassName()
                 );
+            } catch (Exception e) {
+                System.err.println("Could not set system look and feel: "
+                        + e.getMessage());
             }
 
-        } catch (IOException e) {
-            System.err.println(
-                "Could not start NutriTrack web server: " + e.getMessage()
-            );
-        } catch (Exception e) {
-            System.err.println(
-                "Could not open website: " + e.getMessage()
-            );
-        }
+            UIManager.put("defaultFont", UIConstants.FONT_BODY);
+            UIManager.put("Label.font", UIConstants.FONT_BODY);
+            UIManager.put("Button.font", UIConstants.FONT_BOLD);
+            UIManager.put("TextField.font", UIConstants.FONT_BODY);
+            UIManager.put("ComboBox.font", UIConstants.FONT_BODY);
+            UIManager.put("CheckBox.font", UIConstants.FONT_BODY);
+            UIManager.put("Table.font", UIConstants.FONT_BODY);
+            UIManager.put("TableHeader.font", UIConstants.FONT_BOLD);
+            UIManager.put("TabbedPane.font", UIConstants.FONT_BODY);
+
+            new MainFrame().setVisible(true);
+        });
     }
 }
