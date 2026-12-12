@@ -29,6 +29,7 @@ public class MainFrame extends JFrame {
         MealCreationPanel mealPanel = new MealCreationPanel();
         NutritionDashboardPanel nutritionPanel = new NutritionDashboardPanel();
         MealHistoryPanel historyPanel = new MealHistoryPanel();
+        ReportPanel reportPanel = new ReportPanel();
 
         mealPanel.addPropertyChangeListener("mealSaved", event -> {
             nutritionPanel.refreshDashboard();
@@ -38,6 +39,7 @@ public class MainFrame extends JFrame {
         tabs.addTab("Meal Builder", mealPanel);
         tabs.addTab("Nutrition Dashboard", nutritionPanel);
         tabs.addTab("Meal History", historyPanel);
+        tabs.addTab("Reports", reportPanel);
         tabs.addChangeListener(event -> {
             if (tabs.getSelectedComponent() == mealPanel) mealPanel.refreshCatalog();
         });
