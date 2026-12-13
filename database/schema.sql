@@ -144,6 +144,26 @@ CREATE TABLE IF NOT EXISTS meal_items (
     CONSTRAINT fk_meal_items_food FOREIGN KEY (food_id) REFERENCES food_items(food_id) ON DELETE RESTRICT
 ) ENGINE=InnoDB;
 
+-- Member 3 data tables. The current repository has no users table/login ID schema,
+-- so user_id is indexed and enforced by the authenticated CurrentUserProvider at
+-- the application boundary. Add a foreign key when Member 1's actual table/key is integrated.
+CREATE TABLE IF NOT EXISTS daily_goals (
+    goal_id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL UNIQUE,
+    calorie_goal DECIMAL(8, 2) NOT NULL DEFAULT 0.00,
+    protein_goal DECIMAL(8, 2) NOT NULL DEFAULT 0.00,
+    carbs_goal DECIMAL(8, 2) NOT NULL DEFAULT 0.00,
+    fat_goal DECIMAL(8, 2) NOT NULL DEFAULT 0.00
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS weight_history (
+    weight_id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    weight DECIMAL(6, 2) NOT NULL,
+    recorded_date DATE NOT NULL,
+    INDEX idx_weight_history_user_date (user_id, recorded_date)
+) ENGINE=InnoDB;
+
 INSERT INTO food_items (food_name, serving_unit, default_serving_size, calories, protein, carbohydrates, fats) VALUES
 ('Rolled Oats', 'grams', 100.00, 389.00, 16.90, 66.30, 6.90),
 ('Whole Milk', 'ml', 100.00, 61.00, 3.20, 4.80, 3.30),

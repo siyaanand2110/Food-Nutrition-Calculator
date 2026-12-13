@@ -163,6 +163,20 @@ The existing food, barcode, nutrition, meal, and history panels are connected. B
 
 ---
 
+## Standalone browser-based Member 3 module
+
+The Member 3 website is a standalone HTML, CSS, and vanilla JavaScript app. It does not use MySQL, Java, a login, or external libraries. Meals, daily reference goals, and weight entries are saved in this browser's LocalStorage and remain after refresh in the same browser profile.
+
+In PowerShell, from the project folder, run:
+
+```powershell
+python -m http.server 8000 --directory web
+```
+
+Open <http://127.0.0.1:8000/member3.html> in Chrome or Edge. Stop the local server with `Ctrl+C`. You may also open `web/member3.html` directly, though a local server gives the most consistent browser storage behavior.
+
+Food nutrition values are approximate reference values per serving. The Member 3 page has no API requests or database connection. The Java desktop application and other team members' modules remain separate and retain their existing database setup below.
+
 ## 👥 Team Workload & Ownership
 
 | Member | Module | Key Responsibilities |
