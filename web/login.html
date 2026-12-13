@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NutriTrack | Sign in</title><link rel="stylesheet" href="styles.css">
+</head>
+<body class="auth-page">
+  <main class="auth-card card">
+    <a class="auth-brand" href="/login.html" aria-label="NutriTrack home"><span class="auth-mark">N</span><span>Nutri<strong>Track</strong></span></a>
+    <h1>Welcome to NutriTrack</h1><p class="subtitle">Sign in to manage your nutrition</p>
+    <form id="loginForm" class="auth-form">
+      <label for="loginEmail">Email address</label><input id="loginEmail" type="email" autocomplete="username" required>
+      <label for="loginPassword">Password</label><input id="loginPassword" type="password" autocomplete="current-password" required>
+      <div class="auth-options"><label class="check-label"><input id="showPassword" type="checkbox"> Show password</label><label class="check-label"><input id="rememberMe" type="checkbox"> Remember me</label></div>
+      <p class="auth-message" id="loginMessage" role="status" aria-live="polite"></p>
+      <button class="btn btn-primary auth-submit" type="submit">LOGIN</button>
+    </form>
+    <p class="auth-switch">New to NutriTrack? <a href="/register.html">Create a new account</a></p>
+  </main>
+  <script src="auth.js"></script>
+</body>
+</html>

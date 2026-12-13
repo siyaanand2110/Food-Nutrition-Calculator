@@ -24,6 +24,7 @@ import nutritrack.model.Nutrition;
 import nutritrack.service.HistoryService;
 import nutritrack.utils.DateUtils;
 import nutritrack.utils.UIConstants;
+import nutritrack.usermanagement.ui.Theme;
 
 public class MealHistoryPanel extends JPanel {
 
@@ -38,6 +39,7 @@ public class MealHistoryPanel extends JPanel {
     }
 
     public MealHistoryPanel(HistoryService historyService) {
+        Theme.install();
         this.historyService = Objects.requireNonNull(
             historyService, "historyService must not be null"
         );
@@ -91,6 +93,7 @@ public class MealHistoryPanel extends JPanel {
         add(footer, BorderLayout.SOUTH);
 
         loadHistory();
+        Theme.styleTree(this);
     }
 
     private void loadHistory() {
