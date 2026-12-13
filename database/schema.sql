@@ -2,6 +2,39 @@
 CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE nutritrack_db;
 
+CREATE TABLE IF NOT EXISTS users (
+    user_id INT AUTO_INCREMENT PRIMARY KEY,
+    full_name VARCHAR(100) NOT NULL,
+    email VARCHAR(190) NOT NULL UNIQUE,
+    password_hash VARCHAR(100) NOT NULL,
+    password_salt VARCHAR(100) NOT NULL,
+    role ENUM('STUDENT', 'ADMIN') NOT NULL DEFAULT 'STUDENT',
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
+-- Upgrade accounts made by the earlier Member 1 schema without deleting users.
+ALTER TABLE users MODIFY email VARCHAR(190) NOT NULL;
+ALTER TABLE users MODIFY role ENUM('STUDENT', 'ADMIN', 'USER') NOT NULL DEFAULT 'STUDENT';
+UPDATE users SET role = 'STUDENT' WHERE role = 'USER';
+ALTER TABLE users MODIFY role ENUM('STUDENT', 'ADMIN') NOT NULL DEFAULT 'STUDENT';
+
+CREATE TABLE IF NOT EXISTS user_profiles (
+    user_id INT PRIMARY KEY,
+    age INT NULL,
+    height_cm DECIMAL(6, 2) NULL,
+    current_weight_kg DECIMAL(6, 2) NULL,
+    dietary_preference VARCHAR(40) NULL,
+    phone VARCHAR(20) NULL,
+    CONSTRAINT fk_user_profiles_user FOREIGN KEY (user_id)
+        REFERENCES users(user_id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+INSERT INTO user_profiles (user_id)
+SELECT u.user_id FROM users u
+LEFT JOIN user_profiles p ON p.user_id = u.user_id
+WHERE p.user_id IS NULL;
+
 CREATE TABLE IF NOT EXISTS food_categories (
     category_id INT AUTO_INCREMENT PRIMARY KEY,
     category_name VARCHAR(80) NOT NULL UNIQUE

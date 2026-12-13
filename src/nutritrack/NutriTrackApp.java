@@ -3,7 +3,8 @@ package nutritrack;
 import java.io.IOException;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
-import nutritrack.ui.MainFrame;
+import nutritrack.usermanagement.ui.LoginFrame;
+import nutritrack.usermanagement.ui.Theme;
 import nutritrack.utils.UIConstants;
 
 public class NutriTrackApp {
@@ -25,6 +26,8 @@ public class NutriTrackApp {
                         + e.getMessage());
             }
 
+            Theme.install();
+
             UIManager.put("defaultFont", UIConstants.FONT_BODY);
             UIManager.put("Label.font", UIConstants.FONT_BODY);
             UIManager.put("Button.font", UIConstants.FONT_BOLD);
@@ -35,7 +38,7 @@ public class NutriTrackApp {
             UIManager.put("TableHeader.font", UIConstants.FONT_BOLD);
             UIManager.put("TabbedPane.font", UIConstants.FONT_BODY);
 
-            new MainFrame().setVisible(true);
+            new LoginFrame().setVisible(true);
         });
     }
 }

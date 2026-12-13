@@ -3,6 +3,7 @@ package nutritrack.ui;
 import nutritrack.model.FoodItem;
 import nutritrack.service.FoodService;
 import nutritrack.utils.UIConstants;
+import nutritrack.usermanagement.ui.Theme;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
@@ -36,9 +37,11 @@ public class BarcodePanel extends JPanel {
     }
 
     public BarcodePanel(FoodService foodService) {
+        Theme.install();
         this.foodService = foodService == null ? new FoodService() : foodService;
         initializeUI();
         refreshSavedProducts();
+        Theme.styleTree(this);
     }
 
     private void initializeUI() {
@@ -138,6 +141,7 @@ public class BarcodePanel extends JPanel {
         JTextField protein = addField(fields, "Protein*", "0");
         JTextField carbs = addField(fields, "Carbohydrates*", "0");
         JTextField fats = addField(fields, "Fat*", "0");
+        Theme.styleTree(fields);
         int choice = JOptionPane.showConfirmDialog(this, fields, "Add product with barcode",
                 JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
         if (choice != JOptionPane.OK_OPTION) return;

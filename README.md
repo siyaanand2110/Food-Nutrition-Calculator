@@ -15,6 +15,7 @@ Food-Nutrition-Calculator/
 |   |-- schema.sql                       # Database initialization script + seed data
 |-- src/
 |   |-- nutritrack/
+|       |-- usermanagement/             # Registration, login, profile and admin tools
 |       |-- Phase0Verification.java      # Phase 0 verification test runner
 |       |
 |       |-- model/                       # Domain Entity Layer
@@ -67,11 +68,13 @@ Make sure you have MySQL installed and running locally. Run the setup script usi
 mysql -u root -p < database/schema.sql
 ```
 
-Default connection parameters in `DBConnection.java`:
+The schema creates `users` and `user_profiles` when missing, preserves existing food and meal records, and migrates earlier `USER` accounts to `STUDENT`. New registrations receive the `STUDENT` role and cannot assign themselves administrator access.
+
+Connection parameters in `DBConnection.java`:
 - Host: `localhost:3306`
 - Database: `nutritrack_db`
 - Default User: `root`
-- Password: set `NUTRITRACK_DB_PASSWORD` to the password for your MySQL account. The app does not assume a default password.
+- Password: set `NUTRITRACK_DB_PASSWORD` to the password for your MySQL account. No database password is hard-coded.
 - Optional overrides: `NUTRITRACK_DB_USER` and `NUTRITRACK_DB_URL`
 
 For PowerShell, set these in the terminal before launching the app:
@@ -80,6 +83,8 @@ For PowerShell, set these in the terminal before launching the app:
 $env:NUTRITRACK_DB_USER = "root"
 $env:NUTRITRACK_DB_PASSWORD = "your_mysql_password"
 ```
+
+Alternatively, put `NUTRITRACK_DB_URL`, `NUTRITRACK_DB_USER`, and `NUTRITRACK_DB_PASSWORD` in the ignored `.env` file at the project root or `src/nutritrack/database/.env`.
 
 If you start the app from an IDE, add the same names and values to its Run/Debug environment variables. You can also pass them as Java system properties with `-DNUTRITRACK_DB_USER=...` and `-DNUTRITRACK_DB_PASSWORD=...`.
 
@@ -138,7 +143,23 @@ javac -encoding UTF-8 -d bin $javaFiles
 java -cp "bin;lib\mysql-connector-j-26.10.0.jar" nutritrack.NutriTrackServer
 ```
 
-Keep that terminal open and visit **http://localhost:8081/**. The Food Catalog, Meal Builder, Nutrition Dashboard, and Meal History use the same server and database. Configure `NUTRITRACK_DB_USER` and `NUTRITRACK_DB_PASSWORD` in the same PowerShell terminal before starting Java if your MySQL login is different from the local defaults. Do not start the separate `Member2MealServer` or `Member3NutritionServer` for this integrated web app.
+Keep that terminal open and visit **http://localhost:8081/**. The first page is the NutriTrack login screen. Register an account, then sign in to open the dashboard. A server-side session protects the dashboard pages and food, meal, nutrition, and history APIs; use Logout to end the session. The Food Catalog, Meal Builder, Nutrition Dashboard, and Meal History use the same server and database. Configure `NUTRITRACK_DB_USER` and `NUTRITRACK_DB_PASSWORD` in the same PowerShell terminal before starting Java if your MySQL login is different from the local defaults. Do not start the separate `Member2MealServer` or `Member3NutritionServer` for this integrated web app.
+
+The desktop now opens Member 1 sign-in first. The existing Food Catalog, Barcode Lookup, Meal Builder, Nutrition Dashboard, and Meal History remain in the authenticated desktop session. My Profile is available to users, and Account Management is visible to active ADMIN users only. For first-time setup, register an account and promote it once with MySQL Workbench:
+
+```sql
+UPDATE users SET role = 'ADMIN' WHERE email = 'your-email@example.com';
+```
+
+The Start NutriTrack Web App launcher compiles the integrated source tree before starting the application.
+
+Other members can replace or add a screen using the reusable integration hook on `MainFrame`:
+
+```java
+mainFrame.registerModule("bmi", "BMI & Health Tracker", new BmiTrackerPanel());
+```
+
+The existing food, barcode, nutrition, meal, and history panels are connected. BMI & Health Tracker and Recommendations remain navigation placeholders until those panels are supplied. Reports currently opens the existing meal-history panel.
 
 ---
 

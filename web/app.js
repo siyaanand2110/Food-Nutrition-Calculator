@@ -34,7 +34,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const onlineResultsGroup = document.getElementById('onlineResultsGroup');
     const onlineFoodResults = document.getElementById('onlineFoodResults');
     const toast = document.getElementById('toast');
-    const navButtons = document.querySelectorAll('.nav-btn');
+    const navButtons = document.querySelectorAll('.nav-btn[data-tab]');
     const tabContents = document.querySelectorAll('.tab-content');
     const foodCategory = document.getElementById('foodCategory');
 
@@ -217,9 +217,137 @@ document.addEventListener('DOMContentLoaded', () => {
             const activeSection = document.getElementById(`tab-${targetTab}`);
             if (activeSection) {
                 activeSection.classList.add('active');
+                history.replaceState(null, '', `#tab-${targetTab}`);
             }
         });
     });
+
+    const requestedTab = location.hash.match(/^#tab-([a-z-]+)$/)?.[1];
+    if (requestedTab) document.querySelector(`.nav-btn[data-tab="${requestedTab}"]`)?.click();
+    const profileDetails = document.getElementById('profileDetails');
+    if (profileDetails) {
+        fetch('/api/auth/session', { credentials: 'same-origin' }).then(async response => {
+            if (!response.ok) { location.replace('/login.html'); return; }
+            const result = await response.json();
+            const user = result.user;
+            profileDetails.replaceChildren();
+            [["Name", user.fullName], ["Email", user.email], ["Account type", user.role]].forEach(([label, value]) => {
+                const line = document.createElement('p');
+                const strong = document.createElement('strong');
+                strong.textContent = `${label}: `;
+                line.append(strong, document.createTextNode(value || ''));
+                profileDetails.appendChild(line);
+            });
+        }).catch(() => { profileDetails.textContent = 'Could not load account details.'; });
+    }
+    const logoutButton = document.getElementById('logoutButton');
+    if (logoutButton) logoutButton.addEventListener('click', async () => {
+        logoutButton.disabled = true;
+        try { await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }); }
+        finally { location.replace('/login.html'); }
+    });
+    const loginButton = document.getElementById('loginButton');
+    if (loginButton) loginButton.addEventListener('click', async event => {
+        event.preventDefault();
+        loginButton.setAttribute('aria-disabled', 'true');
+        try { await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }); }
+        finally { location.replace('/login.html'); }
+    });
+
+    const bmiForm = document.getElementById('bmiForm');
+    if (bmiForm) bmiForm.addEventListener('submit', event => {
+        event.preventDefault();
+        const heightCm = Number(document.getElementById('bmiHeight').value);
+        const weightKg = Number(document.getElementById('bmiWeight').value);
+        const result = document.getElementById('bmiResult');
+        if (!Number.isFinite(heightCm) || !Number.isFinite(weightKg) || heightCm <= 0 || weightKg <= 0) {
+            result.textContent = 'Enter a valid positive height and weight.';
+            return;
+        }
+        const heightM = heightCm / 100;
+        const bmi = weightKg / (heightM * heightM);
+        const category = bmi < 18.5 ? 'Below the standard adult range'
+            : bmi < 25 ? 'Within the standard adult range'
+                : bmi < 30 ? 'Above the standard adult range' : 'High adult BMI range';
+        const low = 18.5 * heightM * heightM;
+        const high = 24.9 * heightM * heightM;
+        result.textContent = `BMI ${bmi.toFixed(1)} · ${category}. Standard healthy weight range for adults at this height: ${low.toFixed(1)}–${high.toFixed(1)} kg.`;
+    });
+
+    const reportDate = document.getElementById('reportDate');
+    const reportSummary = document.getElementById('reportSummary');
+    let reportRows = [];
+    if (reportDate) reportDate.value = new Date().toISOString().slice(0, 10);
+    const loadReportButton = document.getElementById('loadReport');
+    if (loadReportButton) loadReportButton.addEventListener('click', loadNutritionReport);
+    const exportReportButton = document.getElementById('exportReport');
+    if (exportReportButton) exportReportButton.addEventListener('click', exportNutritionReport);
+
+    async function loadNutritionReport() {
+        const days = Number(document.getElementById('reportPeriod').value);
+        const end = new Date(`${reportDate.value}T12:00:00`);
+        if (!Number.isFinite(end.getTime())) {
+            reportSummary.textContent = 'Choose a valid report date.';
+            return;
+        }
+        reportSummary.textContent = 'Loading saved meal totals…';
+        exportReportButton.disabled = true;
+        try {
+            const dates = Array.from({ length: days }, (_, index) => {
+                const date = new Date(end);
+                date.setDate(end.getDate() - (days - index - 1));
+                return date.toISOString().slice(0, 10);
+            });
+            reportRows = await Promise.all(dates.map(async date => {
+                const response = await fetch(`${API_BASE}/api/nutrition?date=${encodeURIComponent(date)}`);
+                if (!response.ok) throw new Error(`Could not load ${date} (HTTP ${response.status}).`);
+                return response.json();
+            }));
+            const total = reportRows.reduce((sum, row) => ({
+                calories: sum.calories + Number(row.totalCalories || 0),
+                protein: sum.protein + Number(row.totalProtein || 0),
+                carbs: sum.carbs + Number(row.totalCarbs || 0),
+                fats: sum.fats + Number(row.totalFats || 0)
+            }), { calories: 0, protein: 0, carbs: 0, fats: 0 });
+            reportSummary.innerHTML = `<p><strong>${days === 1 ? 'Daily' : days === 7 ? 'Weekly' : '30-day'} nutrition summary</strong> (${dates[0]} to ${dates[dates.length - 1]})</p><p>${total.calories.toFixed(1)} kcal · Protein ${total.protein.toFixed(1)} g · Carbohydrates ${total.carbs.toFixed(1)} g · Fat ${total.fats.toFixed(1)} g</p>`;
+            exportReportButton.disabled = false;
+        } catch (error) {
+            reportRows = [];
+            reportSummary.textContent = `${error.message} Check that the Java API and database are available.`;
+        }
+    }
+
+    function exportNutritionReport() {
+        if (!reportRows.length) return;
+        const lines = ['Date,Calories (kcal),Protein (g),Carbohydrates (g),Fat (g)'];
+        reportRows.forEach(row => lines.push([
+            row.date, row.totalCalories, row.totalProtein, row.totalCarbs, row.totalFats
+        ].join(',')));
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8' }));
+        link.download = 'nutritrack-nutrition-report.csv';
+        link.click();
+        URL.revokeObjectURL(link.href);
+    }
+
+    async function loadProteinRecommendations() {
+        const target = document.getElementById('proteinRecommendations');
+        if (!target) return;
+        try {
+            const response = await fetch(`${API_BASE}/api/foods?sortBy=PROTEIN&asc=false`);
+            if (!response.ok) throw new Error(`Food catalog request failed (HTTP ${response.status}).`);
+            const foods = await response.json();
+            const ranked = [...foods].sort((a, b) => Number(b.protein) - Number(a.protein)).slice(0, 8);
+            if (!ranked.length) {
+                target.textContent = 'Add foods to your catalog to see protein suggestions.';
+                return;
+            }
+            target.innerHTML = `<ol>${ranked.map(food => `<li><strong>${escapeHtml(food.foodName)}</strong> — ${Number(food.protein).toFixed(1)} g protein per ${Number(food.defaultServingSize)} ${escapeHtml(food.servingUnit || 'serving')}${food.categoryName ? ` · ${escapeHtml(food.categoryName)}` : ''}</li>`).join('')}</ol>`;
+        } catch (error) {
+            target.textContent = `${error.message} Check the Java API and database connection.`;
+        }
+    }
+    loadProteinRecommendations();
 
     window.addEventListener('message', (event) => {
         if (event.origin !== window.location.origin || event.data?.type !== 'meal-saved') return;

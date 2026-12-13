@@ -4,6 +4,7 @@ import nutritrack.model.FoodItem;
 import nutritrack.model.FoodSearchResult;
 import nutritrack.service.FoodService;
 import nutritrack.utils.UIConstants;
+import nutritrack.usermanagement.ui.Theme;
 import nutritrack.utils.ValidationUtils;
 
 import javax.swing.*;
@@ -62,7 +63,7 @@ public class FoodManagementPanel extends JPanel {
     // Table Column Headers
     private static final String[] COLUMN_NAMES = {
         "ID", "Food Name", "Brand", "Category", "Unit", "Serving Size", "Barcode",
-        "Calories (kcal)", "Protein (g)", "Carbs (g)", "Fats (g)"
+        "Calories (kcal)", "Protein (g)", "Carbs (g)", "Fats (g)", "Actions"
     };
 
     /**
@@ -76,10 +77,12 @@ public class FoodManagementPanel extends JPanel {
      * Constructor allowing dependency injection of FoodService.
      */
     public FoodManagementPanel(FoodService foodService) {
+        Theme.install();
         this.foodService = foodService;
         initializeUI();
         loadCategoryOptions();
         loadFoodTableData();
+        Theme.styleTree(this);
     }
 
     private void initializeUI() {
@@ -191,10 +194,8 @@ public class FoodManagementPanel extends JPanel {
         addFormField(fieldsPanel, gbc, row++, "Carbohydrates (g)*:", txtCarbs);
         addFormField(fieldsPanel, gbc, row++, "Fats (g)*:", txtFats);
 
-        formContainer.add(fieldsPanel, BorderLayout.CENTER);
-
         // Buttons Panel
-        JPanel buttonsPanel = new JPanel(new GridLayout(2, 2, 8, 8));
+        JPanel buttonsPanel = new JPanel(new GridLayout(0, 1, 8, 8));
         buttonsPanel.setOpaque(false);
         buttonsPanel.setBorder(new EmptyBorder(10, 0, 0, 0));
 
@@ -218,7 +219,7 @@ public class FoodManagementPanel extends JPanel {
         btnDelete.setEnabled(false);
         btnDelete.addActionListener(e -> onDeleteFood());
 
-        btnClear = new JButton("Clear Form");
+        btnClear = new JButton("Reset Form");
         btnClear.setFont(UIConstants.FONT_BOLD);
         btnClear.setForeground(UIConstants.PRIMARY_DARK);
         btnClear.setFocusPainted(false);
@@ -229,7 +230,15 @@ public class FoodManagementPanel extends JPanel {
         buttonsPanel.add(btnDelete);
         buttonsPanel.add(btnClear);
 
-        formContainer.add(buttonsPanel, BorderLayout.SOUTH);
+        ScrollableFormPanel formContent = new ScrollableFormPanel();
+        formContent.add(fieldsPanel, BorderLayout.NORTH);
+        formContent.add(buttonsPanel, BorderLayout.SOUTH);
+        JScrollPane formScroll = new JScrollPane(formContent,
+                JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED, JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        formScroll.setBorder(BorderFactory.createEmptyBorder());
+        formScroll.setOpaque(false);
+        formScroll.getViewport().setOpaque(false);
+        formContainer.add(formScroll, BorderLayout.CENTER);
         return formContainer;
     }
 
@@ -257,8 +266,14 @@ public class FoodManagementPanel extends JPanel {
         ));
 
         // Search & Filter Toolbar
-        JPanel toolbar = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 5));
+        JPanel toolbar = new JPanel(new GridBagLayout());
         toolbar.setOpaque(false);
+        GridBagConstraints controls = new GridBagConstraints();
+        controls.insets = new Insets(3, 5, 3, 5);
+        controls.fill = GridBagConstraints.HORIZONTAL;
+        controls.gridy = 0;
+        controls.gridx = 0;
+        controls.weightx = 0;
 
         JLabel lblSearch = new JLabel("Search:");
         lblSearch.setFont(UIConstants.FONT_BOLD);
@@ -290,21 +305,35 @@ public class FoodManagementPanel extends JPanel {
             loadFoodTableData();
         });
 
-        toolbar.add(lblSearch);
-        toolbar.add(txtSearch);
-        toolbar.add(new JLabel("Category:"));
-        toolbar.add(cmbFilterCategory);
-        toolbar.add(lblSort);
-        toolbar.add(cmbSortCriterion);
-        toolbar.add(chkAscending);
-        toolbar.add(btnRefresh);
+        toolbar.add(lblSearch, controls);
+        controls.gridx = 1;
+        controls.weightx = 1;
+        toolbar.add(txtSearch, controls);
+        controls.gridx = 2;
+        controls.weightx = 0;
+        toolbar.add(new JLabel("Category:"), controls);
+        controls.gridx = 3;
+        controls.weightx = 1;
+        toolbar.add(cmbFilterCategory, controls);
+        controls.gridy = 1;
+        controls.gridx = 0;
+        controls.weightx = 0;
+        toolbar.add(lblSort, controls);
+        controls.gridx = 1;
+        controls.weightx = 1;
+        toolbar.add(cmbSortCriterion, controls);
+        controls.gridx = 2;
+        controls.weightx = 0;
+        toolbar.add(chkAscending, controls);
+        controls.gridx = 3;
+        toolbar.add(btnRefresh, controls);
 
         tableContainer.add(toolbar, BorderLayout.NORTH);
 
         // Catalog Table
         tableModel = new DefaultTableModel(COLUMN_NAMES, 0) {
             @Override public boolean isCellEditable(int row, int col) {
-                return false; // Prevent direct editing inside cells
+                return col == COLUMN_NAMES.length - 1;
             }
         };
 
@@ -315,7 +344,7 @@ public class FoodManagementPanel extends JPanel {
         tblFoods.getTableHeader().setFont(UIConstants.FONT_BOLD);
         tblFoods.getTableHeader().setBackground(UIConstants.BACKGROUND_COLOR);
         tblFoods.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
-        int[] preferredColumnWidths = {40, 180, 75, 75, 50, 85, 85, 90, 70, 70, 65};
+        int[] preferredColumnWidths = {40, 180, 75, 75, 50, 85, 85, 90, 70, 70, 65, 150};
         for (int i = 0; i < preferredColumnWidths.length; i++) {
             tblFoods.getColumnModel().getColumn(i).setPreferredWidth(preferredColumnWidths[i]);
         }
@@ -323,9 +352,13 @@ public class FoodManagementPanel extends JPanel {
         // Center align numerical columns
         DefaultTableCellRenderer centerRenderer = new DefaultTableCellRenderer();
         centerRenderer.setHorizontalAlignment(JLabel.CENTER);
-        for (int i = 5; i < tblFoods.getColumnCount(); i++) {
+        for (int i = 5; i <= 10; i++) {
             tblFoods.getColumnModel().getColumn(i).setCellRenderer(centerRenderer);
         }
+        FoodActionsCell foodActions = new FoodActionsCell();
+        int actionColumn = tblFoods.getColumnCount() - 1;
+        tblFoods.getColumnModel().getColumn(actionColumn).setCellRenderer(foodActions);
+        tblFoods.getColumnModel().getColumn(actionColumn).setCellEditor(foodActions);
 
         // Selection Listener: clicking row populates form
         tblFoods.getSelectionModel().addListSelectionListener(e -> {
@@ -338,6 +371,67 @@ public class FoodManagementPanel extends JPanel {
         tableContainer.add(scrollPane, BorderLayout.CENTER);
 
         return tableContainer;
+    }
+
+    private final class FoodActionsCell extends AbstractCellEditor
+            implements javax.swing.table.TableCellRenderer, javax.swing.table.TableCellEditor {
+        private final JPanel panel = new JPanel(new FlowLayout(FlowLayout.CENTER, 4, 2));
+        private final JButton edit = Theme.whiteButton("Edit");
+        private final JButton delete = Theme.button("Delete");
+        private int row = -1;
+
+        FoodActionsCell() {
+            panel.setOpaque(true);
+            edit.setFont(new Font("Segoe UI", Font.BOLD, 12));
+            delete.setFont(new Font("Segoe UI", Font.BOLD, 12));
+            edit.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(Theme.PURPLE),
+                    new EmptyBorder(3, 7, 3, 7)));
+            delete.setBorder(new EmptyBorder(4, 8, 4, 8));
+            panel.add(edit);
+            panel.add(delete);
+            edit.addActionListener(event -> {
+                selectRow();
+                fireEditingStopped();
+                populateFormFromSelectedRow();
+            });
+            delete.addActionListener(event -> {
+                selectRow();
+                fireEditingStopped();
+                populateFormFromSelectedRow();
+                onDeleteFood();
+            });
+        }
+
+        private void selectRow() {
+            if (row >= 0 && row < tblFoods.getRowCount()) tblFoods.setRowSelectionInterval(row, row);
+        }
+
+        @Override public Component getTableCellRendererComponent(JTable table, Object value, boolean selected,
+                boolean focus, int row, int column) {
+            panel.setBackground(selected ? table.getSelectionBackground() : Color.WHITE);
+            return panel;
+        }
+
+        @Override public Component getTableCellEditorComponent(JTable table, Object value, boolean selected,
+                int row, int column) {
+            this.row = row;
+            panel.setBackground(selected ? table.getSelectionBackground() : Color.WHITE);
+            return panel;
+        }
+
+        @Override public Object getCellEditorValue() { return ""; }
+    }
+
+    /** Keeps the form as wide as its viewport while allowing vertical scrolling. */
+    private static final class ScrollableFormPanel extends JPanel implements Scrollable {
+        ScrollableFormPanel() { super(new BorderLayout(8, 8)); setOpaque(false); }
+        @Override public java.awt.Dimension getPreferredScrollableViewportSize() { return getPreferredSize(); }
+        @Override public int getScrollableUnitIncrement(java.awt.Rectangle visibleRect, int orientation, int direction) { return 24; }
+        @Override public int getScrollableBlockIncrement(java.awt.Rectangle visibleRect, int orientation, int direction) {
+            return Math.max(24, orientation == SwingConstants.VERTICAL ? visibleRect.height - 24 : visibleRect.width - 24);
+        }
+        @Override public boolean getScrollableTracksViewportWidth() { return true; }
+        @Override public boolean getScrollableTracksViewportHeight() { return false; }
     }
 
     // --- Action Handler Methods ---
@@ -438,6 +532,7 @@ public class FoodManagementPanel extends JPanel {
                         return;
                     }
                     JComboBox<FoodSearchResult> choices = new JComboBox<>(matches.toArray(new FoodSearchResult[0]));
+                    Theme.styleTree(choices);
                     choices.setRenderer(new DefaultListCellRenderer() {
                         @Override
                         public Component getListCellRendererComponent(JList<?> list, Object value, int index,
@@ -447,6 +542,7 @@ public class FoodManagementPanel extends JPanel {
                             return this;
                         }
                     });
+                    Theme.styleTree(choices);
                     int choice = JOptionPane.showConfirmDialog(FoodManagementPanel.this, choices,
                             "Choose a USDA food match", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
                     if (choice == JOptionPane.OK_OPTION && choices.getSelectedItem() instanceof FoodSearchResult) {
@@ -655,7 +751,8 @@ public class FoodManagementPanel extends JPanel {
                 item.getCalories(),
                 item.getProtein(),
                 item.getCarbohydrates(),
-                item.getFats()
+                item.getFats(),
+                ""
             });
         }
     }
