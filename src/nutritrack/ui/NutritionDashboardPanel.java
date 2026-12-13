@@ -14,6 +14,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import nutritrack.utils.UIConstants;
+import nutritrack.usermanagement.ui.Theme;
 
 /**
  * Swing GUI Panel for Member 3 (Nutrition Dashboard).
@@ -30,9 +31,11 @@ public class NutritionDashboardPanel extends JPanel {
     private DefaultTableModel tableModel;
 
     public NutritionDashboardPanel() {
+        Theme.install();
         this.nutritionService = new NutritionService();
         initUI();
         loadData();
+        Theme.styleTree(this);
     }
 
     private void initUI() {

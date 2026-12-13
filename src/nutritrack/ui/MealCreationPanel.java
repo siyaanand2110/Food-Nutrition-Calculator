@@ -13,6 +13,7 @@ import nutritrack.model.FoodItem;
 import nutritrack.model.Meal;
 import nutritrack.service.MealService;
 import nutritrack.utils.UIConstants;
+import nutritrack.usermanagement.ui.Theme;
 
 /**
  * Swing GUI Panel for Member 2 – Meal Management & Meal Builder.
@@ -40,8 +41,10 @@ public class MealCreationPanel extends JPanel {
     private final MealService mealService = new MealService();
 
     public MealCreationPanel() {
+        Theme.install();
         initCatalog();
         initUI();
+        Theme.styleTree(this);
     }
 
     private void initCatalog() {
