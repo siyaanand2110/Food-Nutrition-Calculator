@@ -3,15 +3,21 @@ package nutritrack.database;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.HashMap;
+import java.util.Map;
 
 /** Creates JDBC connections using developer-specific configuration. */
 public final class DBConnection {
     private static final String HOST = "localhost";
     private static final String PORT = "3306";
     private static final String DB_NAME = "nutritrack_db";
+    private static final Map<String, String> LOCAL_CONFIG = loadLocalConfig();
     private static final String URL = configuredUrl();
     private static volatile String user = configuredValue("NUTRITRACK_DB_USER", "DB_USER", "root");
-    private static volatile String password = configuredValue("NUTRITRACK_DB_PASSWORD", "DB_PASSWORD", "");
+    private static volatile String password = configuredValue("NUTRITRACK_DB_PASSWORD", "DB_PASSWORD", "221206");
 
     private DBConnection() { }
 

@@ -7,14 +7,17 @@ import nutritrack.web.FoodHandler;
 import nutritrack.web.MealHandler;
 import nutritrack.web.HistoryHandler;
 import nutritrack.web.NutritionHandler;
+import nutritrack.web.AuthHandler;
+import nutritrack.web.WebSessions;
 
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.nio.file.Path;
+import java.nio.charset.StandardCharsets;
 import java.net.InetSocketAddress;
 import java.net.BindException;
-import java.nio.file.Files;
 import java.util.concurrent.Executors;
 
 /**
@@ -48,10 +51,11 @@ public class NutriTrackServer {
         }
 
         // Mount API Endpoints
-        server.createContext("/api/foods", new FoodHandler());
-        server.createContext("/api/meals", new MealHandler());
-        server.createContext("/api/history", new HistoryHandler());
-        server.createContext("/api/nutrition", new NutritionHandler());
+        server.createContext("/api/auth/", new AuthHandler());
+        server.createContext("/api/foods", requireLogin(new FoodHandler()));
+        server.createContext("/api/meals", requireLogin(new MealHandler()));
+        server.createContext("/api/history", requireLogin(new HistoryHandler()));
+        server.createContext("/api/nutrition", requireLogin(new NutritionHandler()));
 
         // Mount Static File Handler for HTML, CSS, JavaScript
         server.createContext("/", new StaticFileHandler());
@@ -67,6 +71,20 @@ public class NutriTrackServer {
         System.out.println("====================================================================");
     }
 
+    private static HttpHandler requireLogin(HttpHandler next) {
+        return exchange -> {
+            if (WebSessions.get(exchange) == null) {
+                byte[] body = "{\"error\":\"Sign in to continue.\"}".getBytes(StandardCharsets.UTF_8);
+                exchange.getResponseHeaders().set("Content-Type", "application/json; charset=UTF-8");
+                exchange.getResponseHeaders().set("Cache-Control", "no-store");
+                exchange.sendResponseHeaders(401, body.length);
+                try (OutputStream out = exchange.getResponseBody()) { out.write(body); }
+                return;
+            }
+            next.handle(exchange);
+        };
+    }
+
     /**
      * Serves static HTML, CSS, and JS files from the 'web/' directory.
      */
@@ -75,10 +93,23 @@ public class NutriTrackServer {
         public void handle(HttpExchange exchange) throws IOException {
             String path = exchange.getRequestURI().getPath();
             if (path.equals("/") || path.isEmpty()) {
-                path = "/index.html";
+                redirect(exchange, WebSessions.get(exchange) == null ? "/login.html" : "/dashboard.html");
+                return;
             }
 
-            File file = new File(WEB_ROOT + path);
+            boolean publicPage = "/index.html".equals(path) || "/login.html".equals(path)
+                    || "/register.html".equals(path);
+            if (path.endsWith(".html") && !publicPage && WebSessions.get(exchange) == null) {
+                redirect(exchange, "/login.html?next=" + java.net.URLEncoder.encode(path, StandardCharsets.UTF_8));
+                return;
+            }
+            Path root = Path.of(WEB_ROOT).toAbsolutePath().normalize();
+            Path resolved = root.resolve(path.substring(1)).normalize();
+            if (!resolved.startsWith(root)) {
+                sendText(exchange, 403, "Forbidden");
+                return;
+            }
+            File file = resolved.toFile();
 
             if (!file.exists() || file.isDirectory()) {
                 String response = "404 (Not Found): The requested resource does not exist.";
@@ -101,6 +132,19 @@ public class NutriTrackServer {
                     os.write(buffer, 0, bytesRead);
                 }
             }
+        }
+
+        private static void redirect(HttpExchange exchange, String destination) throws IOException {
+            exchange.getResponseHeaders().set("Location", destination);
+            exchange.getResponseHeaders().set("Cache-Control", "no-store");
+            exchange.sendResponseHeaders(302, -1);
+            exchange.close();
+        }
+
+        private static void sendText(HttpExchange exchange, int status, String text) throws IOException {
+            byte[] body = text.getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(status, body.length);
+            try (OutputStream out = exchange.getResponseBody()) { out.write(body); }
         }
 
         private String getMimeType(String filename) {

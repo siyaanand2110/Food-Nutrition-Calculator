@@ -1,9 +1,13 @@
 package nutritrack.ui;
 
 import java.awt.BorderLayout;
+import java.awt.CardLayout;
+import java.awt.Color;
 import java.awt.Dimension;
 import javax.swing.JFrame;
-import javax.swing.JTabbedPane;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.SwingConstants;
 import javax.swing.WindowConstants;
 import nutritrack.integration.CurrentUserProvider;
 import nutritrack.utils.UIConstants;
@@ -16,8 +20,8 @@ public class MainFrame extends JFrame {
     public MainFrame(CurrentUserProvider currentUser) {
         super("NutriTrack - Food & Nutrition Calculator");
         setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
-        setSize(1200, 750);
-        setMinimumSize(new Dimension(900, 600));
+        setSize(1280, 820);
+        setMinimumSize(new Dimension(900, 650));
         setLocationRelativeTo(null);
         getContentPane().setBackground(UIConstants.BACKGROUND_COLOR);
         setLayout(new BorderLayout());

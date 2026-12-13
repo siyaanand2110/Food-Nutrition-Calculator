@@ -2,6 +2,7 @@ package nutritrack.utils;
 
 import java.awt.Color;
 import java.awt.Font;
+import nutritrack.usermanagement.ui.Theme;
 
 /**
  * Common color palette, typography, and styling constants for Java Swing UI components.
@@ -22,10 +23,10 @@ public class UIConstants {
     public static final Color BORDER_COLOR = new Color(215, 222, 229);
 
     // Typography
-    public static final Font FONT_TITLE = new Font("Segoe UI", Font.BOLD, 24);
-    public static final Font FONT_SUBTITLE = new Font("Segoe UI", Font.BOLD, 18);
-    public static final Font FONT_BODY = new Font("Segoe UI", Font.PLAIN, 16);
-    public static final Font FONT_BOLD = new Font("Segoe UI", Font.BOLD, 16);
-    public static final Font FONT_METRIC_VALUE = new Font("Segoe UI", Font.BOLD, 26);
-    public static final Font FONT_METRIC_LABEL = new Font("Segoe UI", Font.PLAIN, 15);
+    public static final Font FONT_TITLE = new Font("Segoe UI", Font.BOLD, 27);
+    public static final Font FONT_SUBTITLE = new Font("Segoe UI", Font.BOLD, 20);
+    public static final Font FONT_BODY = new Font("Segoe UI", Font.PLAIN, 15);
+    public static final Font FONT_BOLD = new Font("Segoe UI", Font.BOLD, 15);
+    public static final Font FONT_METRIC_VALUE = new Font("Segoe UI", Font.BOLD, 27);
+    public static final Font FONT_METRIC_LABEL = new Font("Segoe UI", Font.PLAIN, 16);
 }
