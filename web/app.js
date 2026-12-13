@@ -205,13 +205,17 @@ document.addEventListener('DOMContentLoaded', () => {
             const activeSection = document.getElementById(`tab-${targetTab}`);
             if (activeSection) {
                 activeSection.classList.add('active');
+                if (['planner', 'reports'].includes(targetTab)) {
+                    const frame = activeSection.querySelector('iframe');
+                    if (frame) frame.contentWindow.location.reload();
+                }
             }
         });
     });
 
     window.addEventListener('message', (event) => {
         if (event.origin !== window.location.origin || event.data?.type !== 'meal-saved') return;
-        ['tab-dashboard', 'tab-history'].forEach(id => {
+        ['tab-dashboard', 'tab-history', 'tab-reports', 'tab-planner'].forEach(id => {
             const frame = document.querySelector(`#${id} iframe`);
             if (frame) frame.contentWindow.location.reload();
         });
@@ -388,3 +392,5 @@ document.addEventListener('DOMContentLoaded', () => {
     // Initial Load on page startup
     loadFoods();
 });
+
+

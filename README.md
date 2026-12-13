@@ -5,12 +5,6 @@ Food Nutrition Calculator is a Java-based application designed to help users und
 
 A desktop dietary management and nutrition calculation application built with **Java Swing, JDBC, and MySQL**, developed by a 4-member student team.
 
-## Requirements
-
-- JDK 11 or newer (the project uses Java's built-in HTTP client).
-- MySQL for saving foods, meals, history and reports.
-- Open the inner `Food-Nutrition-Calculator` directory as the VS Code project folder; it contains `src`, `lib` and `.vscode`.
-
 ---
 
 ## 📋 Project Structure
@@ -115,8 +109,6 @@ java -cp "bin;lib\mysql-connector-j-26.10.0.jar" nutritrack.USDAApiVerification
 
 ### 5. Run the integrated web application
 
-On Windows, you can also double-click `Start NutriTrack Web App.bat`. It compiles the Java sources first and then launches the desktop and browser app.
-
 From the project root in PowerShell, compile the Java sources and start the single web server:
 
 ```powershell
@@ -138,3 +130,43 @@ Keep that terminal open and visit **http://localhost:8081/**. The Food Catalog, 
 | **Member 3** | Nutrition Engine | `Nutrition`, `NutritionService`, `NutritionDashboardPanel` |
 | **Member 4** | DB & Integration | `DBConnection`, `HistoryDAO`, `HistoryService`, `MainFrame`, `MealHistoryPanel` |
  main
+
+## Weekly planner, tracking and reports
+
+The integrated app now includes a weekly meal planner (Monday through Sunday), scheduled Breakfast, Lunch, Dinner and Snacks slots with editable times and multiple catalog foods, and removal of individual planned items. Planned meals are **not** automatically recorded as consumed. Use Meal Builder to record meals actually eaten.
+
+### Existing database upgrade
+
+Run the updated **database/schema.sql** once in MySQL Workbench (or the MySQL CLI). The script uses CREATE TABLE IF NOT EXISTS and keeps existing food and meal records. It creates:
+
+| Table | Purpose |
+| --- | --- |
+| meal_plans | Unique date + meal-type slot with a scheduled time |
+| meal_plan_items | Foods and quantities belonging to a slot |
+| water_intake | Individual dated water logs in milliliters |
+| daily_nutrition_goals | Personal energy, macro and water goals for each date |
+
+The desktop **Weekly Planner** tab includes scheduling, water tracking, goals and food suggestions. In the browser at http://localhost:8081/ use **Weekly Planner** and **Reports**. The web report supports daily, weekly, monthly and custom date ranges (maximum 366 days), totals, a daily breakdown including water, and CSV export. The original desktop Reports tab remains available.
+
+Personal targets must be entered by the user; there are no prescribed defaults. Suggestions are catalog-based, ranked by the selected macronutrient per standard serving. Auto focus compares logged macros to saved personal goals; alternatives compare the selected nutrient per equal quantity and matching serving unit. They do not claim a food is universally healthier.
+
+### New Java files
+- PlannerDAO.java: JDBC prepared statements and transactional slot/item persistence.
+- PlannerService.java: Monday-based week calculation and explainable food comparisons.
+- PlannerPanel.java: Swing interface for schedule, water, goals and suggestions.
+- PlannerHandler.java: HTTP endpoints for the planner and reporting/CSV.
+- PlannerVerification.java: dependency-free checks.
+
+### Verification
+Compile as above and run:
+```powershell
+java -cp bin nutritrack.PlannerVerification
+```
+
+With MySQL configured, verify the full workflow:
+1. Add a catalog food to each of the four slots, change a time, and remove an item.
+2. Select another week, then return and confirm persisted entries.
+3. Record water, save personal daily goals and reload the selected date.
+4. Record an actual meal via Meal Builder, then confirm that history and actuals update independently from planned meals.
+5. Generate a weekly report and export CSV. Confirm daily counts, nutrition totals, and water amounts.
+6. Confirm a recommendation using the catalog and compare an alternative using equal serving units.

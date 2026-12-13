@@ -22,3 +22,18 @@ FROM meals m
 JOIN meal_items mi ON m.meal_id = mi.meal_id
 JOIN food_items f ON mi.food_id = f.food_id
 ORDER BY m.meal_date DESC, m.meal_time ASC;
+-- 3. Weekly meal schedule with item details (Monday start).
+SELECT p.plan_date,p.meal_type,p.scheduled_time,f.food_name,i.quantity,f.serving_unit,
+       ROUND(i.quantity/f.default_serving_size*f.calories,2) AS planned_calories
+FROM meal_plans p
+JOIN meal_plan_items i ON i.plan_id=p.plan_id
+JOIN food_items f ON f.food_id=i.food_id
+WHERE p.plan_date BETWEEN DATE_SUB(CURRENT_DATE, INTERVAL WEEKDAY(CURRENT_DATE) DAY)
+    AND DATE_ADD(DATE_SUB(CURRENT_DATE, INTERVAL WEEKDAY(CURRENT_DATE) DAY), INTERVAL 6 DAY)
+ORDER BY p.plan_date,p.meal_type,i.plan_item_id;
+
+-- 4. Daily water intake compared with user-entered goal.
+SELECT g.goal_date,g.water_ml AS target_ml,COALESCE(SUM(w.amount_ml),0) AS consumed_ml
+FROM daily_nutrition_goals g
+LEFT JOIN water_intake w ON w.intake_date=g.goal_date
+GROUP BY g.goal_date,g.water_ml;

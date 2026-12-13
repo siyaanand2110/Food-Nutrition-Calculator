@@ -14,6 +14,7 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.net.BindException;
+import java.nio.file.Files;
 import java.util.concurrent.Executors;
 
 /**
@@ -51,6 +52,7 @@ public class NutriTrackServer {
         server.createContext("/api/meals", new MealHandler());
         server.createContext("/api/history", new HistoryHandler());
         server.createContext("/api/nutrition", new NutritionHandler());
+        server.createContext("/api/planner", new nutritrack.web.PlannerHandler());
 
         // Mount Static File Handler for HTML, CSS, JavaScript
         server.createContext("/", new StaticFileHandler());
@@ -77,18 +79,14 @@ public class NutriTrackServer {
                 path = "/index.html";
             }
 
-            File webRoot = new File(WEB_ROOT).getCanonicalFile();
-            File file = new File(webRoot, path.substring(1)).getCanonicalFile();
-            String webRootPath = webRoot.getPath();
-            String filePath = file.getPath();
-            if (!filePath.equals(webRootPath)
-                    && !filePath.startsWith(webRootPath + File.separator)) {
-                sendError(exchange, 403, "403 (Forbidden): The requested resource is outside the web root.");
-                return;
-            }
+            File file = new File(WEB_ROOT + path);
 
             if (!file.exists() || file.isDirectory()) {
-                sendError(exchange, 404, "404 (Not Found): The requested resource does not exist.");
+                String response = "404 (Not Found): The requested resource does not exist.";
+                exchange.sendResponseHeaders(404, response.length());
+                try (OutputStream os = exchange.getResponseBody()) {
+                    os.write(response.getBytes());
+                }
                 return;
             }
 
@@ -106,15 +104,6 @@ public class NutriTrackServer {
             }
         }
 
-        private void sendError(HttpExchange exchange, int status, String message) throws IOException {
-            byte[] response = message.getBytes(java.nio.charset.StandardCharsets.UTF_8);
-            exchange.getResponseHeaders().set("Content-Type", "text/plain; charset=UTF-8");
-            exchange.sendResponseHeaders(status, response.length);
-            try (OutputStream os = exchange.getResponseBody()) {
-                os.write(response);
-            }
-        }
-
         private String getMimeType(String filename) {
             if (filename.endsWith(".html")) return "text/html; charset=UTF-8";
             if (filename.endsWith(".css")) return "text/css; charset=UTF-8";
@@ -127,3 +116,4 @@ public class NutriTrackServer {
         }
     }
 }
+

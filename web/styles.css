@@ -482,3 +482,5 @@ input:focus, select:focus {
 
 .text-center { text-align: center; }
 .text-muted { color: var(--text-muted); }
+
+.nav-links { flex-wrap: wrap; }

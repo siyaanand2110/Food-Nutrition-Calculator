@@ -40,10 +40,15 @@ public class MainFrame extends JFrame {
         tabs.addTab("Nutrition Dashboard", nutritionPanel);
         tabs.addTab("Meal History", historyPanel);
         tabs.addTab("Reports", reportPanel);
+        PlannerPanel planner = new PlannerPanel();
+        tabs.addTab("Weekly Planner", planner);
         tabs.addChangeListener(event -> {
             if (tabs.getSelectedComponent() == mealPanel) mealPanel.refreshCatalog();
+            if (tabs.getSelectedComponent() == planner) planner.refresh();
         });
 
         add(tabs, BorderLayout.CENTER);
     }
 }
+
+
