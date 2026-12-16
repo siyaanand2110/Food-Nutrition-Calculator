@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Nutrition Calculator | NutriTrack</title>
+    <link rel="stylesheet" href="module-theme.css">
+    <link rel="stylesheet" href="meal-calculator.css?v=20261215-2">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="nutrition-calculator.js?v=20261215-9"></script>
+</head>
+<body>
+<header class="header"><div><h1>Nutrition Calculator</h1><p>Select foods, adjust serving amounts and calculate combined nutrition.</p></div></header>
+<main class="container calc-page">
+    <div id="calcStatus" class="calc-status" role="status" aria-live="polite">Add foods to calculate their combined nutrition.</div>
+
+    <section class="card">
+        <div class="section-heading"><div><h2>Add Food Items</h2><p>Search your NutriTrack database and select the exact food record.</p></div><button id="showFoodSearch" class="btn btn-primary" type="button">+ Add Food Item</button></div>
+        <div id="foodSearchPanel" class="food-search-panel" hidden>
+            <div class="search-row"><input id="foodQuery" type="search" placeholder="Search food name…" aria-label="Search foods"><button id="searchFoods" class="btn btn-secondary" type="button">Search</button></div>
+            <div id="searchStatus" class="small-status" role="status" aria-live="polite"></div>
+            <div id="foodMatches" class="food-matches" aria-label="Matching food records"></div>
+        </div>
+        <div id="selectedFoodPanel" class="selected-food-panel" hidden>
+            <div class="section-heading selected-food-heading"><div><span class="eyebrow">Selected food</span><h3 id="selectedFoodName"></h3><p id="selectedFoodInfo" class="muted"></p></div><button id="cancelFoodSelection" type="button" class="btn btn-quiet">Change food</button></div>
+            <div class="calc-form-grid add-food-fields">
+                <label class="calc-field">Serving quantity<input id="foodQuantity" type="number" min="0.001" step="any" value="100"></label>
+                <label class="calc-field">Serving unit<select id="foodUnit"></select></label>
+                <button id="addSelectedFood" class="btn btn-primary add-selected" type="button">Add Food</button>
+            </div>
+            <small id="foodReference" class="reference-note"></small>
+        </div>
+    </section>
+
+    <section class="card">
+        <div class="section-heading"><div><h2>Selected Foods</h2><p>Change a serving quantity or valid unit to update its nutrition.</p></div><span id="itemCount" class="count-pill">0 items</span></div>
+        <div id="selectedFoods" class="food-items"><div class="empty-state">No food items selected yet.</div></div>
+        <div class="calculator-actions"><button id="calculateNutrition" class="btn btn-primary" type="button">Calculate Nutrition</button><button id="clearAll" class="btn btn-quiet" type="button">Clear All</button></div>
+    </section>
+
+    <section class="card nutrition-summary">
+        <div class="section-heading"><div><h2>Total Nutrition</h2><p id="totalsCompleteness" class="muted">Totals update when food items change.</p></div></div>
+        <div class="primary-totals">
+            <article class="total-card calories"><span>Total Calories</span><strong id="totalCalories">—</strong><small>kcal</small></article>
+            <article class="total-card"><span>Total Protein</span><strong id="totalProtein">—</strong><small>g</small></article>
+            <article class="total-card"><span>Total Carbohydrates</span><strong id="totalCarbohydrates">—</strong><small>g</small></article>
+            <article class="total-card"><span>Total Fats</span><strong id="totalFats">—</strong><small>g</small></article>
+        </div>
+    </section>
+
+</main>
+<script src="meal-calculator.js?v=20261215-2"></script>
+</body>
+</html>
