@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>NutriTrack - Nutrition Dashboard</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: 'Poppins', 'Segoe UI', Arial, sans-serif; background: #f5f0de; color: #292b3d; min-height: 100vh; }
+        .header { background: linear-gradient(110deg, #7547bd, #7547bd); color: white; padding: 22px clamp(20px, 4vw, 56px); display: flex; align-items: center; justify-content: space-between; box-shadow: 0 3px 10px rgba(15, 23, 42, 0.14); }
+        .header h1 { font-size: 1.6rem; font-weight: 700; }
+        .header p  { font-size: 0.9rem; opacity: 0.9; }
+        .container { width: 100%; max-width: 1600px; margin: 0 auto; padding: 28px clamp(18px, 3vw, 40px); }
+
+        .date-bar { background: white; border-radius: 12px; padding: 14px 20px; display: flex; align-items: center; gap: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); margin-bottom: 22px; flex-wrap: wrap; }
+        .date-bar label { font-weight: 700; color: #5d359f; }
+        .date-bar input[type="date"] { border: 2px solid #e0d5f0; border-radius: 8px; padding: 8px 12px; font-size: 0.95rem; outline: none; }
+        .btn { padding: 9px 20px; border: none; border-radius: 8px; font-size: 0.95rem; font-weight: 700; cursor: pointer; transition: all 0.2s; }
+        .btn-primary { background: #7547bd; color: white; }
+        .btn-primary:hover { background: #5d359f; }
+        .btn-secondary { background: #f4effa; color: #7547bd; border: 2px solid #e0d5f0; }
+        .btn-secondary:hover { background: #e0d5f0; }
+
+        .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 22px; }
+        .kpi-card { background: white; border-radius: 12px; padding: 18px 18px 14px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); border-top: 4px solid; }
+        .kpi-card.calories  { border-color: #7547bd; }
+        .kpi-card.protein   { border-color: #64429a; }
+        .kpi-card.carbs     { border-color: #8059bd; }
+        .kpi-card.fats      { border-color: #64429a; }
+        .kpi-label { font-size: 0.8rem; font-weight: 700; text-transform: uppercase; color: #757575; margin-bottom: 6px; }
+        .kpi-value { font-size: 1.9rem; font-weight: 800; line-height: 1.1; }
+        .kpi-unit { font-size: 0.95rem; font-weight: 400; color: #9e9e9e; margin-left: 2px; }
+        .kpi-card.calories .kpi-value  { color: #7547bd; }
+        .kpi-card.protein  .kpi-value  { color: #64429a; }
+        .kpi-card.carbs    .kpi-value  { color: #8059bd; }
+        .kpi-card.fats     .kpi-value  { color: #64429a; }
+
+        .macro-section { background: white; border: 1px solid #e2e8f0; border-radius: 14px; padding: 22px 24px; box-shadow: 0 5px 18px rgba(15, 23, 42, 0.05); margin-bottom: 22px; }
+        .macro-section h3 { font-size: 1rem; font-weight: 700; color: #5d359f; margin-bottom: 16px; border-bottom: 2px solid #f4effa; padding-bottom: 6px; }
+        .macro-row { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+        .macro-name { width: 120px; font-weight: 700; font-size: 0.9rem; }
+        .macro-pct { width: 50px; font-size: 0.95rem; font-weight: 700; text-align: right; }
+        .macro-bar-bg { flex: 1; height: 14px; background: #eee; border-radius: 7px; overflow: hidden; }
+        .macro-bar-fill { height: 100%; border-radius: 7px; transition: width 0.5s ease; }
+        .bar-protein { background: #64429a; }
+        .bar-carbs   { background: #8059bd; }
+        .bar-fats    { background: #64429a; }
+        .macro-g { width: 60px; font-size: 0.85rem; color: #757575; text-align: right; }
+        .macro-name.protein { color: #64429a; }
+        .macro-name.carbs   { color: #8059bd; }
+        .macro-name.fats    { color: #64429a; }
+
+        .meals-section { background: white; border: 1px solid #e2e8f0; border-radius: 14px; padding: 22px 24px; box-shadow: 0 5px 18px rgba(15, 23, 42, 0.05); margin-bottom: 22px; }
+        .meals-section h3 { font-size: 1rem; font-weight: 700; color: #5d359f; margin-bottom: 14px; border-bottom: 2px solid #f4effa; padding-bottom: 6px; }
+        table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+        thead th { background: #f4effa; padding: 10px 12px; text-align: left; font-weight: 700; color: #7547bd; text-transform: uppercase; font-size: 0.82rem; }
+        tbody tr { border-bottom: 1px solid #f0f0f0; }
+        tbody tr:hover { background: #f5f0de; }
+        tbody td { padding: 10px 12px; }
+        .badge { display: inline-block; background: #f4effa; color: #7547bd; border-radius: 12px; padding: 3px 8px; font-size: 0.75rem; font-weight: 700; border: 1px solid #e0d5f0; }
+        .status-bar { background: #f4effa; border: 1px solid #e0d5f0; border-radius: 10px; padding: 12px 18px; font-size: 0.9rem; color: #7547bd; }
+            @media (max-width: 900px) { .kpi-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } .header { gap: 12px; flex-wrap: wrap; } }
+        @media (max-width: 560px) { .container { padding: 18px 12px; } .kpi-row { gap: 10px; } .macro-row { gap: 6px; } .macro-name { width: 74px; } .macro-pct { width: 42px; } .macro-g { display: none; } .macro-section, .meals-section { padding: 16px 12px; } table { font-size: 0.8rem; } thead th, tbody td { padding: 8px 6px; } }
+    </style>
+    <link rel="stylesheet" href="module-theme.css">
+</head>
+<body>
+
+<div class="header">
+    <div>
+        <h1>Nutrition Dashboard</h1>
+        <p>Daily nutrient totals and macronutrient breakdown.</p>
+    </div>
+    <span class="badge" style="background:white; color:#5d359f; font-size:0.85rem;">Daily Nutrition Summary</span>
+</div>
+
+<div class="container">
+    <div class="date-bar">
+        <label for="dateInput">📅 Select Date:</label>
+        <input type="date" id="dateInput" />
+        <button class="btn btn-primary" onclick="loadNutrition()">Load Summary</button>
+        <button class="btn btn-secondary" onclick="loadToday()">Today</button>
+    </div>
+
+    <div class="kpi-row">
+        <div class="kpi-card calories">
+            <div class="kpi-label">🔥 Total Calories</div>
+            <div class="kpi-value" id="totalCalories">0<span class="kpi-unit">kcal</span></div>
+        </div>
+        <div class="kpi-card protein">
+            <div class="kpi-label">💪 Protein</div>
+            <div class="kpi-value" id="totalProtein">0<span class="kpi-unit">g</span></div>
+        </div>
+        <div class="kpi-card carbs">
+            <div class="kpi-label">🌾 Carbohydrates</div>
+            <div class="kpi-value" id="totalCarbs">0<span class="kpi-unit">g</span></div>
+        </div>
+        <div class="kpi-card fats">
+            <div class="kpi-label">🥑 Fats</div>
+            <div class="kpi-value" id="totalFats">0<span class="kpi-unit">g</span></div>
+        </div>
+    </div>
+
+    <div class="macro-section">
+        <h3>⚖️ Macronutrient Distribution (% of Total Calories)</h3>
+        <div class="macro-row">
+            <span class="macro-name protein">💪 Protein</span>
+            <span class="macro-pct" id="proteinPct">0%</span>
+            <div class="macro-bar-bg"><div class="macro-bar-fill bar-protein" id="proteinBar" style="width:0%"></div></div>
+            <span class="macro-g" id="proteinG">0 g</span>
+        </div>
+        <div class="macro-row">
+            <span class="macro-name carbs">🌾 Carbs</span>
+            <span class="macro-pct" id="carbsPct">0%</span>
+            <div class="macro-bar-bg"><div class="macro-bar-fill bar-carbs" id="carbsBar" style="width:0%"></div></div>
+            <span class="macro-g" id="carbsG">0 g</span>
+        </div>
+        <div class="macro-row">
+            <span class="macro-name fats">🥑 Fats</span>
+            <span class="macro-pct" id="fatsPct">0%</span>
+            <div class="macro-bar-bg"><div class="macro-bar-fill bar-fats" id="fatsBar" style="width:0%"></div></div>
+            <span class="macro-g" id="fatsG">0 g</span>
+        </div>
+    </div>
+
+    <div class="meals-section">
+        <h3>🍽️ Daily Meal Breakdown &nbsp;<span class="badge" id="mealCountBadge">0 meals</span></h3>
+        <div class="table-scroll"><table>
+            <thead>
+                <tr>
+                    <th>Meal Name</th>
+                    <th>Calories (kcal)</th>
+                    <th>Protein (g)</th>
+                    <th>Carbs (g)</th>
+                    <th>Fats (g)</th>
+                    <th>Items</th>
+                </tr>
+            </thead>
+            <tbody id="mealsTableBody">
+                <tr><td colspan="6" style="text-align:center; padding:25px; color:#9e9e9e;">Loading data...</td></tr>
+            </tbody>
+        </table></div>
+    </div>
+
+    <div class="status-bar" id="statusBar">
+        Loading saved meals for the selected date...
+    </div>
+</div>
+
+<script>
+    const API_BASE = '';
+
+    function getLocalDateString() {
+        const today = new Date();
+        today.setMinutes(today.getMinutes() - today.getTimezoneOffset());
+        return today.toISOString().slice(0, 10);
+    }
+
+    window.onload = function () {
+        const today = getLocalDateString();
+        document.getElementById('dateInput').value = today;
+        loadNutrition();
+    };
+
+    function loadToday() {
+        const today = getLocalDateString();
+        document.getElementById('dateInput').value = today;
+        loadNutrition();
+    }
+
+    async function loadNutrition() {
+        const date = document.getElementById('dateInput').value;
+        if (!date) return;
+        const statusBar = document.getElementById('statusBar');
+        statusBar.classList.remove('error', 'requires-login');
+        statusBar.textContent = '⏳ Loading calculation for ' + date + ' ...';
+        statusBar.style.background = '#f4effa';
+        statusBar.style.color = '#7547bd';
+
+        try {
+            const res = await fetch(`${API_BASE}/api/nutrition?date=${date}`);
+            if (res.status === 401) {
+                statusBar.classList.add('requires-login');
+                statusBar.replaceChildren(document.createTextNode('Sign in to view your nutrition dashboard. '));
+                const link = document.createElement('a');
+                link.href = '/login.html';
+                link.target = '_top';
+                link.textContent = 'Sign in';
+                statusBar.append(link);
+                statusBar.style.background = '#fff7e6';
+                statusBar.style.color = '#77520b';
+                return;
+            }
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            const data = await res.json();
+            renderDashboard(data);
+        } catch (err) {
+            statusBar.classList.add('error');
+            statusBar.textContent = 'Could not load nutrition data: ' + err.message;
+            statusBar.style.background = '#ffebee';
+            statusBar.style.color = '#9f2631';
+        }
+    }
+
+    function renderDashboard(data) {
+        document.getElementById('totalCalories').innerHTML = data.totalCalories.toFixed(1) + '<span class="kpi-unit">kcal</span>';
+        document.getElementById('totalProtein').innerHTML = data.totalProtein.toFixed(1) + '<span class="kpi-unit">g</span>';
+        document.getElementById('totalCarbs').innerHTML = data.totalCarbs.toFixed(1) + '<span class="kpi-unit">g</span>';
+        document.getElementById('totalFats').innerHTML = data.totalFats.toFixed(1) + '<span class="kpi-unit">g</span>';
+
+        setBar('protein', data.proteinPct || 0, data.totalProtein);
+        setBar('carbs',   data.carbsPct   || 0, data.totalCarbs);
+        setBar('fats',    data.fatsPct    || 0, data.totalFats);
+
+        const tbody = document.getElementById('mealsTableBody');
+        document.getElementById('mealCountBadge').textContent = (data.mealCount || 0) + ' meals';
+
+        if (!data.meals || data.meals.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:25px; color:#9e9e9e;">No meals logged on ${data.date}.</td></tr>`;
+        } else {
+            tbody.innerHTML = data.meals.map(m => `
+                <tr>
+                    <td><strong>🍱 ${m.mealName}</strong></td>
+                    <td><strong>${m.calories.toFixed(1)}</strong></td>
+                    <td>${m.protein.toFixed(1)}</td>
+                    <td>${m.carbs.toFixed(1)}</td>
+                    <td>${m.fats.toFixed(1)}</td>
+                    <td><span class="badge">${m.itemCount} items</span></td>
+                </tr>
+            `).join('');
+        }
+
+        const bar = document.getElementById('statusBar');
+        bar.classList.remove('error', 'requires-login');
+        bar.textContent = `✅ Calculated Daily Nutrition for ${data.date} (Total: ${data.totalCalories.toFixed(1)} kcal)`;
+        bar.style.background = '#f4effa';
+        bar.style.color = '#7547bd';
+    }
+
+    function setBar(id, pct, grams) {
+        document.getElementById(id + 'Pct').textContent = pct.toFixed(1) + '%';
+        document.getElementById(id + 'Bar').style.width = Math.min(pct, 100) + '%';
+        document.getElementById(id + 'G').textContent = (grams || 0).toFixed(1) + ' g';
+    }
+</script>
+</body>
+</html>

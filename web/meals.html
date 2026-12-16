@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>NutriTrack - Meal Builder</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: 'Poppins', 'Segoe UI', Arial, sans-serif; background: #f5f0de; color: #292b3d; min-height: 100vh; }
+        .header { background: linear-gradient(110deg, #7547bd, #7547bd); color: white; padding: 22px clamp(20px, 4vw, 56px); display: flex; align-items: center; justify-content: space-between; box-shadow: 0 3px 10px rgba(15, 23, 42, 0.14); }
+        .header h1 { font-size: 1.6rem; font-weight: 700; }
+        .container { width: 100%; max-width: 1600px; margin: 0 auto; padding: 24px 20px; }
+
+        .card { background: white; border: 1px solid #e2e8f0; border-radius: 14px; padding: 22px 24px; box-shadow: 0 5px 18px rgba(15, 23, 42, 0.05); margin-bottom: 22px; }
+        .card h2 { font-size: 1.15rem; color: #5d359f; margin-bottom: 16px; border-bottom: 2px solid #f4effa; padding-bottom: 6px; }
+
+        .form-row { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
+        .form-row label { font-weight: 700; font-size: 0.9rem; color: #5d359f; }
+        .form-row input, .form-row select { border: 2px solid #e0d5f0; border-radius: 8px; padding: 8px 12px; font-size: 0.95rem; outline: none; }
+        .form-row input:focus, .form-row select:focus { border-color: #7547bd; }
+
+        .btn { padding: 9px 20px; border: none; border-radius: 8px; font-size: 0.95rem; font-weight: 700; cursor: pointer; transition: all 0.2s; }
+        .btn-primary { background: #7547bd; color: white; }
+        .btn-primary:hover { background: #5d359f; }
+        .btn-danger { background: #c62828; color: white; padding: 4px 10px; font-size: 0.8rem; border-radius: 6px; }
+
+        table { width: 100%; border-collapse: collapse; font-size: 0.92rem; margin-top: 10px; }
+        thead th { background: #f4effa; padding: 10px 12px; text-align: left; font-weight: 700; color: #7547bd; text-transform: uppercase; font-size: 0.82rem; }
+        tbody tr { border-bottom: 1px solid #f0f0f0; }
+        tbody tr:hover { background: #f5f0de; }
+        tbody td { padding: 10px 12px; }
+
+        .total-bar { display: flex; justify-content: space-between; align-items: center; background: #f4effa; padding: 14px 20px; border-radius: 10px; font-weight: 700; margin-top: 15px; color: #5d359f; font-size: 1.05rem; }
+        .status-bar { background: #f4effa; border: 1px solid #e0d5f0; border-radius: 10px; padding: 12px 18px; font-size: 0.9rem; color: #7547bd; margin-top: 15px; }
+            @media (max-width: 720px) { .header { padding: 18px; } .container { padding: 18px 12px; } .card { padding: 18px 14px; } .total-bar { align-items: flex-start; gap: 8px; flex-direction: column; } table { font-size: 0.8rem; } tbody td { padding: 8px 5px; } }
+    </style>
+    <link rel="stylesheet" href="module-theme.css">
+</head>
+<body>
+
+<div class="header">
+    <div>
+        <h1>Meal Builder &amp; Planning</h1>
+        <p>Create meals and track portions using your food catalog.</p>
+    </div>
+</div>
+
+<div class="container">
+    <div class="card">
+        <h2>Configure meal</h2>
+        <div class="form-row">
+            <div class="field"><label for="mealName">Meal name</label><input type="text" id="mealName" value="Breakfast" placeholder="e.g. Breakfast, Lunch" /></div>
+            <div class="field"><label for="mealDate">Date</label><input type="date" id="mealDate" /></div>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>Select food and serving quantity</h2>
+        <div class="form-row">
+            <div class="field"><label for="foodSelect">Food item</label><select id="foodSelect">
+                <option value="">Loading foods from catalog...</option>
+            </select></div>
+            <div class="field quantity-field"><label for="quantity">Quantity</label><input type="number" id="quantity" value="100" min="0.01" max="999999" step="0.01" required /></div>
+            <button class="btn btn-primary" onclick="addFoodItem()">+ Add to Meal</button>
+        </div>
+
+        <div class="table-scroll"><table>
+            <thead>
+                <tr>
+                    <th>Food Item</th>
+                    <th>Entered Quantity</th>
+                    <th>Calories (kcal)</th>
+                    <th>Protein (g)</th>
+                    <th>Carbs (g)</th>
+                    <th>Fats (g)</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody id="mealItemsBody">
+                <tr><td colspan="7" style="text-align:center; padding:20px; color:#9e9e9e;">No food items added yet.</td></tr>
+            </tbody>
+        </table></div>
+
+        <div class="meal-summary" aria-label="Meal nutrition totals">
+            <div><span>Total calories</span><strong id="totalCalories">0.0 <small>kcal</small></strong></div>
+            <div><span>Total protein</span><strong id="totalProtein">0.0 <small>g</small></strong></div>
+            <div><span>Total carbohydrates</span><strong id="totalCarbs">0.0 <small>g</small></strong></div>
+            <div><span>Total fats</span><strong id="totalFats">0.0 <small>g</small></strong></div>
+        </div>
+        <div class="form-row" style="justify-content:flex-end; margin-top:14px;">
+            <button class="btn btn-primary" onclick="saveMeal()">Save Meal to MySQL</button>
+        </div>
+    </div>
+
+    <div class="status-bar" id="statusBar">
+        Ready. Add foods to build a meal, then save it to your log.
+    </div>
+</div>
+
+<script>
+    let catalog = [];
+    function getLocalDateString() {
+        const today = new Date();
+        today.setMinutes(today.getMinutes() - today.getTimezoneOffset());
+        return today.toISOString().slice(0, 10);
+    }
+
+    window.onload = function () {
+        document.getElementById('mealDate').value = getLocalDateString();
+        loadFoods();
+    };
+
+    async function loadFoods() {
+        const select = document.getElementById('foodSelect');
+        try {
+            const response = await fetch('/api/foods');
+            if (!response.ok) throw new Error('Could not load food catalog');
+            catalog = await response.json();
+            select.innerHTML = catalog.map(food => `<option value="${food.foodId}" data-serving="${food.defaultServingSize}">${escapeHtml(food.foodName)} (${food.defaultServingSize} ${escapeHtml(food.servingUnit)} base)</option>`).join('');
+        } catch (error) {
+            select.innerHTML = '<option value="">Java API unavailable</option>';
+            showMealStatus('Could not load foods. Start NutriTrackServer and reload.', 'error');
+        }
+    }
+
+    let items = [];
+
+    function showMealStatus(message, state = '') {
+        const bar = document.getElementById('statusBar');
+        bar.classList.remove('error', 'success', 'requires-login');
+        if (/^Sign in to continue\.?$/i.test(message)) {
+            bar.replaceChildren(document.createTextNode('Sign in to save meals to your account. '));
+            const link = document.createElement('a'); link.href = '/login.html'; link.target = '_top'; link.textContent = 'Sign in'; bar.append(link);
+            bar.classList.add('requires-login'); return;
+        }
+        bar.textContent = message;
+        if (state) bar.classList.add(state);
+    }
+
+    function addFoodItem() {
+        const select = document.getElementById('foodSelect');
+        const opt = select.options[select.selectedIndex];
+        const food = catalog.find(f => f.foodId === Number(opt.value));
+        if (!food) return;
+        const foodName = food.foodName;
+        const cal = Number(food.calories);
+        const p = Number(food.protein);
+        const c = Number(food.carbohydrates);
+        const f = Number(food.fats);
+        const serving = parseFloat(opt.dataset.serving);
+        const qty = Number(document.getElementById('quantity').value);
+        if (!Number.isFinite(qty) || qty <= 0 || qty > 999999) {
+            showMealStatus('Enter a quantity greater than 0 and no more than 999,999.', 'error');
+            document.getElementById('quantity').focus();
+            return;
+        }
+
+        const ratio = qty / serving;
+        const item = {
+            id: Date.now(),
+            foodId: food.foodId,
+            unit: food.servingUnit,
+            name: foodName,
+            qty: qty,
+            cal: cal * ratio,
+            p: p * ratio,
+            c: c * ratio,
+            f: f * ratio
+        };
+
+        items.push(item);
+        renderTable();
+    }
+
+    async function saveMeal() {
+        if (!document.getElementById('mealName').value.trim() || !document.getElementById('mealDate').value) {
+            showMealStatus('Enter a meal name and date before saving.', 'error');
+            return;
+        }
+        if (!items.length) {
+            showMealStatus('Add at least one food item before saving.', 'error');
+            return;
+        }
+        const payload = {
+            mealName: document.getElementById('mealName').value.trim(),
+            mealDate: document.getElementById('mealDate').value,
+            items: items.map(item => ({ foodId: item.foodId, quantity: item.qty }))
+        };
+        try {
+            const response = await fetch('/api/meals', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            const result = await response.json();
+            if (!response.ok || !result.success) throw new Error(result.message || 'Meal could not be saved.');
+            showMealStatus(`Meal saved to MySQL (ID ${result.mealId}).`, 'success');
+            items = [];
+            renderTable();
+            window.parent.postMessage({ type: 'meal-saved' }, window.location.origin);
+        } catch (error) {
+            showMealStatus(error.message, 'error');
+        }
+    }
+
+    function escapeHtml(value) {
+        return String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
+    }
+
+    function removeItem(id) {
+        items = items.filter(i => i.id !== id);
+        renderTable();
+    }
+
+    function renderTable() {
+        const tbody = document.getElementById('mealItemsBody');
+        if (items.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:20px; color:#9e9e9e;">No food items added yet.</td></tr>';
+            document.getElementById('totalCalories').innerHTML = '0.0 <small>kcal</small>';
+            document.getElementById('totalProtein').innerHTML = '0.0 <small>g</small>';
+            document.getElementById('totalCarbs').innerHTML = '0.0 <small>g</small>';
+            document.getElementById('totalFats').innerHTML = '0.0 <small>g</small>';
+            return;
+        }
+
+        let totCal = 0, totP = 0, totC = 0, totF = 0;
+        tbody.innerHTML = items.map(it => {
+            totCal += it.cal; totP += it.p; totC += it.c; totF += it.f;
+            return `
+                <tr>
+                    <td><strong>${escapeHtml(it.name)}</strong></td>
+                    <td>${it.qty}</td>
+                    <td><strong>${it.cal.toFixed(1)}</strong></td>
+                    <td>${it.p.toFixed(1)}</td>
+                    <td>${it.c.toFixed(1)}</td>
+                    <td>${it.f.toFixed(1)}</td>
+                    <td><button class="btn btn-danger" onclick="removeItem(${it.id})">Remove</button></td>
+                </tr>
+            `;
+        }).join('');
+
+        document.getElementById('totalCalories').innerHTML = `${totCal.toFixed(1)} <small>kcal</small>`;
+        document.getElementById('totalProtein').innerHTML = `${totP.toFixed(1)} <small>g</small>`;
+        document.getElementById('totalCarbs').innerHTML = `${totC.toFixed(1)} <small>g</small>`;
+        document.getElementById('totalFats').innerHTML = `${totF.toFixed(1)} <small>g</small>`;
+
+        showMealStatus(`Food added to meal. Active items: ${items.length}`, 'success');
+    }
+</script>
+</body>
+</html>
