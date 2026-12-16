@@ -261,5 +261,6 @@ INSERT INTO food_items (food_name, serving_unit, default_serving_size, calories,
 ('Banana', 'grams', 100.00, 89.00, 1.10, 22.80, 0.30),
 ('Boiled Egg', 'grams', 50.00, 77.00, 6.30, 0.60, 5.30),
 ('Chicken Breast', 'grams', 100.00, 165.00, 31.00, 0.00, 3.60),
-('White Rice', 'grams', 100.00, 130.00, 2.70, 28.20, 0.30)
+('White Rice', 'grams', 100.00, 130.00, 2.70, 28.20, 0.30),
+('Butter','grams', 100.00, 717.00, 0.85, 0.06, 81.11)
 ON DUPLICATE KEY UPDATE food_name=food_name;
