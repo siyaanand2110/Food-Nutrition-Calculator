@@ -18,7 +18,7 @@ public final class DBConnection {
     private static final Map<String, String> LOCAL_CONFIG = loadLocalConfig();
     private static final String URL = configuredUrl();
     private static volatile String user = configuredValue("NUTRITRACK_DB_USER", "DB_USER", "root");
-    private static volatile String password = configuredValue("NUTRITRACK_DB_PASSWORD", "DB_PASSWORD", "Yashna@2007");
+    private static volatile String password = configuredValue("NUTRITRACK_DB_PASSWORD", "DB_PASSWORD", "Manu@123");
 
     private DBConnection() { }
 
